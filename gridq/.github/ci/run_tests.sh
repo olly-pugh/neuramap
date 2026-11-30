@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # GridQ test tiers (WP-PLAT-01, spec E-05). The one definition that CI and a developer both run.
+# In NeuraMap the workflows that call it are the repository root's .github/workflows/gridq-ci.yml
+# and gridq-nightly.yml (D-NEW-PLAT01-1).
 #
 #   .github/ci/run_tests.sh fast   [pytest args]    the fast tier: every module not listed below
 #   .github/ci/run_tests.sh slow   [pytest args]    SLOW_MODULES, one module per worker
@@ -22,7 +24,8 @@
 # Re-measure when the suite changes: run `fast` with --durations=0 and move any module whose total
 # reaches 60 s into SLOW_MODULES. The fast tier's CI step times out at the E-05 bound (10 min).
 #
-# Run from the repository root. PYTHON defaults to python on PATH.
+# Run from gridq/ (the directory holding pyproject.toml and conftest.py). PYTHON defaults to
+# python on PATH.
 set -euo pipefail
 
 HEAVY_MODULES=(
