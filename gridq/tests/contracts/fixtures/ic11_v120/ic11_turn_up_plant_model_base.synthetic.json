@@ -8,7 +8,7 @@
   "kind": "thermal_flex_availability_ref",
   "contract": "IC-11",
   "contract_version": "1.2.0",
-  "availability_hash": "sha256:7a89f852f0dc2f5bbbbe16a3bd5bc64ba57eac7f7368fbbffa481de644f23863"
+  "availability_hash": "sha256:d856b84aad1ab9ba3620e6228602346bd72879877ec8d6c4ac8d705128b7e3c0"
  },
  "issued_at": "2026-11-26T00:00:00Z",
  "valid_from": "2026-12-01T00:00:00Z",
@@ -18,7 +18,7 @@
   "kind": "modelled",
   "model": "gridq.thermal.thermal_plant_model.turn_up [stand-ins: chiller_count, chw_setpoint_c, dew_point_max_c, dew_point_min_c, drivers, hall_capacitance, hall_to_loop_ua_kw_per_k, inlet_baseline_max_c, inlet_baseline_min_c, loop_band_max_c, loop_band_min_c, loop_capacitance, min_off_min, min_part_load_ratio, min_run_min, regimes[0], regimes[1], standby_running, switch_temperature_c, unit_capacity_kwth]",
   "model_version": "1.0.0",
-  "input_hash": "sha256:e5375d0f71047a406cea05a860bdd993c10a1a8018d9e565bc73fc925459a846",
+  "input_hash": "sha256:4422b5e8088a6d9cd2f2a2adab6024abca8607a62370c7126348a9309f7d579a",
   "calibration_evidence": []
  },
  "turn_up": {

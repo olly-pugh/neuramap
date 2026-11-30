@@ -1,0 +1,171 @@
+# GridQ nightly full suite (WP-PLAT-01) for NeuraMap: every GridQ test module, with pass and fail
+# counts published to the run's summary page and kept as a 90-day artifact (nightly-results.json).
+#
+# What it tests: the scheduled run tests neura/gridq, GridQ's integration branch (main is Karim's
+# site and holds no gridq/). A manual run (workflow_dispatch) or a push that changes this file
+# tests the branch it was started on. The commit is fixed once, by the `resolve` job, so every
+# shard tests the same commit even if the branch moves mid-run.
+#
+# GitHub fires `schedule` only from the copy of this file on the default branch (main). Until this
+# file reaches main, the nightly runs when dispatched (`gh workflow run gridq-nightly.yml --ref
+# <branch>`), not on the clock. See D261 in gridq/docs/decisions.md.
+#
+# The full suite = the fast tier + the slow tier + every heavy module (gridq/.github/ci/run_tests.sh).
+# The shards run in parallel; the report job sums their JUnit files. A shard that crashes or times
+# out leaves no XML and is reported as missing, which fails the run: a lost shard never reads as
+# zero tests. No customer data is needed or present (gridq/conftest.py, as in gridq-ci.yml).
+
+name: GridQ nightly
+
+on:
+  schedule:
+    - cron: "17 2 * * *"   # 02:17 UTC daily
+  workflow_dispatch:
+  push:
+    branches: ['neura/**']
+    paths: ['.github/workflows/gridq-nightly.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gridq-nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: gridq
+    shell: bash
+
+env:
+  PYTHONUNBUFFERED: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  TZ: UTC
+  LANG: C.UTF-8
+  LC_ALL: C.UTF-8
+  OMP_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  NUMEXPR_NUM_THREADS: "1"
+  POLARS_MAX_THREADS: "1"
+  # The scheduled run's branch: GridQ's integration branch.
+  SCHEDULED_REF: neura/gridq
+  # Same lock departure and dev toolchain as gridq-ci.yml; keep the two in step.
+  LOCK_GAPS: openpyxl==3.1.5
+  DEV_TOOLS: pytest==9.1.1 pytest-xdist==3.8.0 ruff==0.16.1 mypy==2.3.0 httpx==0.28.1
+
+jobs:
+  resolve:
+    name: resolve commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+      ref: ${{ steps.sha.outputs.ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'schedule' && env.SCHEDULED_REF || github.ref }}
+          filter: blob:none
+      - id: sha
+        working-directory: .
+        env:
+          REF: ${{ github.event_name == 'schedule' && env.SCHEDULED_REF || github.ref_name }}
+        run: |
+          test -f gridq/.github/ci/run_tests.sh
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "Nightly tests $REF at $(git rev-parse --short HEAD)"
+
+  shard:
+    name: ${{ matrix.shard.name }}
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+          - { name: fast-tier, cmd: "fast" }
+          - { name: slow-tier, cmd: "slow" }
+          - { name: test_determinism_golden, cmd: "module tests/test_determinism_golden.py" }
+          - { name: test_app_demo, cmd: "module tests/test_app_demo.py" }
+          - { name: test_app_charts_wiring, cmd: "module tests/test_app_charts_wiring.py" }
+          - { name: test_app_auth_scoping, cmd: "module tests/test_app_auth_scoping.py" }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: gridq/requirements.txt
+      - name: Install (lock + dev tools)
+        run: |
+          python -m pip install --only-binary=:all: -r requirements.txt
+          python -m pip install --only-binary=:all: $LOCK_GAPS $DEV_TOOLS
+          python -m pip install --no-deps -e .
+      - name: Run ${{ matrix.shard.name }}
+        run: >
+          .github/ci/run_tests.sh ${{ matrix.shard.cmd }} -q --durations=25
+          --junitxml=junit-${{ matrix.shard.name }}.xml
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: junit-${{ matrix.shard.name }}
+          path: gridq/junit-${{ matrix.shard.name }}.xml
+          if-no-files-found: ignore
+          retention-days: 14
+
+  report:
+    name: publish counts
+    if: ${{ always() && needs.resolve.result == 'success' }}
+    needs: [resolve, shard]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: junit-*
+          merge-multiple: true
+          path: gridq
+      - name: Sum the shards
+        env:
+          REF: ${{ needs.resolve.outputs.ref }}
+          SHA: ${{ needs.resolve.outputs.sha }}
+        run: |
+          {
+            echo "## GridQ nightly full suite: $(date -u +%Y-%m-%dT%H:%MZ), $REF at ${SHA::7}"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          set +e
+          python .github/ci/junit_summary.py summary.md nightly-results.json \
+            junit-fast-tier.xml junit-slow-tier.xml junit-test_determinism_golden.xml \
+            junit-test_app_demo.xml junit-test_app_charts_wiring.xml junit-test_app_auth_scoping.xml \
+            >> "$GITHUB_STEP_SUMMARY"
+          status=$?
+          set -e
+          python - "$REF" "$SHA" "$GITHUB_RUN_ID" <<'EOF'
+          import json, sys
+          from pathlib import Path
+          p = Path("nightly-results.json")
+          rec = json.loads(p.read_text())
+          rec.update(ref=sys.argv[1], commit=sys.argv[2], run_id=sys.argv[3])
+          p.write_text(json.dumps(rec, indent=2) + "\n")
+          print(json.dumps(rec["totals"]))
+          EOF
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: nightly-results
+          path: |
+            gridq/nightly-results.json
+            gridq/summary.md
+          retention-days: 90

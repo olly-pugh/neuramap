@@ -1,14 +1,20 @@
-"""NeuraMap copy only: leave out of the run the tests that check GridQ against the customers' own site data.
+"""NeuraMap copy only: leave out the tests that check GridQ against the customers' own site data.
 
-That data (src/gridq/governance/customer_data_manifest.json: data/sites, examples/real, deliverables) is not copied
-into NeuraMap (README_NEURAMAP.md), so those checks belong with the data in NeuraEnergy/uk. The tests listed in
-neuramap_customer_data_tests.txt are exactly the ones that read it; they are deselected (not collected into the run).
-Every other test in the same files still runs, and a test that fails for any other reason stays red.
+That data (src/gridq/governance/customer_data_manifest.json: data/sites, examples/real,
+deliverables) is not copied into NeuraMap (README_NEURAMAP.md), so those checks belong with the
+data in NeuraEnergy/uk. The tests listed in neuramap_customer_data_tests.txt are exactly the ones
+that read it; they are deselected (not collected into the run). Every other test in the same files
+still runs, and a test that fails for any other reason stays red.
 """
+
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-LISTED = frozenset(l.strip() for l in (HERE / "neuramap_customer_data_tests.txt").read_text().splitlines() if l.strip())
+LISTED = frozenset(
+    line.strip()
+    for line in (HERE / "neuramap_customer_data_tests.txt").read_text().splitlines()
+    if line.strip()
+)
 
 
 def _site_data_held() -> bool:

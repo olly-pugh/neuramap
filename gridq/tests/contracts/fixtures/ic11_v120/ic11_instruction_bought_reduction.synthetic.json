@@ -7,7 +7,7 @@
   "kind": "thermal_flex_availability_ref",
   "contract": "IC-11",
   "contract_version": "1.2.0",
-  "availability_hash": "sha256:7a89f852f0dc2f5bbbbe16a3bd5bc64ba57eac7f7368fbbffa481de644f23863"
+  "availability_hash": "sha256:d856b84aad1ab9ba3620e6228602346bd72879877ec8d6c4ac8d705128b7e3c0"
  },
  "issued_at": "2027-01-12T13:00:00Z",
  "issuer_role": "neura_dispatch",

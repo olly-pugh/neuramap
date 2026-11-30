@@ -4,6 +4,139 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
 
 ---
 
+### D264 — Seven modules move to the slow tier on ubuntu-latest measurements
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-PLAT-01). Executed for Olly.
+  It is not the owner's own words. Placeholder number, renumbered at merge.
+- **Context.** E-05 bounds the fast tier at 10 minutes on every PR. On ubuntu-latest (4 vCPU, `-n auto`)
+  the fast-tier step took 8:15 (run 46417159646) and 8:52 (run 46419132991), then hit its 10-minute
+  timeout at 99 % with no test failed (run 46419020931, commit 46df546). The SLOW_MODULES figures were
+  measured on an Apple M2; nothing had re-measured them on the runner that enforces the bound.
+- **Decision.** Apply the tier script's own rule ("move any module whose total reaches 60 s into
+  SLOW_MODULES") to the JUnit totals of the nightly fast-tier shard on ubuntu-latest (run 46419034827,
+  1451 s of test time over 298 modules). Seven modules reached it: tests/contracts/test_ic14_telemetry_series.py
+  (101 s), tests/contracts/test_ic9_compute_turndown.py (89 s), tests/thermal/test_thermal_mutations.py
+  (76 s), tests/contracts/test_mutations_v110.py (76 s), tests/test_no_spec_dispatch_evidence.py (75 s; its
+  fixture took 106 s in run 46419132991), tests/contracts/test_ic5_edge_cloud.py (65 s),
+  tests/thermal/test_thermal_turn_up_mutations.py (63 s). Together they are about 545 s, 38 % of the tier.
+- **Reason.** The tiers are defined by measured cost, and the bound is enforced on ubuntu-latest, so that is
+  where cost is measured. A gate that is red one run in three on timing alone teaches people to re-run it.
+- **Alternatives considered.** (1) Shard the fast tier over two runners: it keeps every module on the PR
+  gate, but "the fast tier on the standard runner" stops being one runner's wall time, and the shard
+  boundary becomes a second tier definition. Kept as the next step if the tier grows back. (2) Raise the
+  step timeout: rejected, it is the E-05 bound itself. (3) Keep the contract and mutation modules on the PR
+  gate as exceptions to the rule: rejected, the rule makes no exception for what a test checks.
+- **Consequences.** Those seven modules no longer block a PR; they run every night in the slow-tier shard
+  (`--dist loadfile`), and a break there turns the nightly red. Re-measure from the nightly's
+  `junit-fast-tier` artifact when the suite changes.
+
+### D260 — GridQ's CI in NeuraMap lives at the repository root, gated on GridQ paths
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-PLAT-01). Executed for Olly.
+  It is not the owner's own words. Placeholder number, renumbered at merge.
+- **Context.** `gridq/.github/workflows/{ci,nightly}.yml` were written for NeuraEnergy/uk, where GridQ is
+  the repository root. GitHub runs workflows only from the root `.github/workflows/`, so in NeuraMap they
+  never ran. The NeuraMap root is also Karim's static site, whose changes need no GridQ suite.
+- **Decision.**
+  - (a) **Root workflows.** `.github/workflows/gridq-ci.yml` and `gridq-nightly.yml` carry the same jobs,
+    pins, determinism environment, golden pins and JUnit summary, with `working-directory: gridq`. GridQ
+    is installed editable (`pip install --no-deps -e .` after the lock), so `import gridq` needs no
+    `PYTHONPATH=src`.
+  - (b) **The dead copies are deleted,** not kept beside the live ones: two definitions of one gate drift,
+    and a reader of `gridq/.github/workflows/` would take a file that never runs for the gate. The tier
+    script and `junit_summary.py` stay in `gridq/.github/ci/`, called by the root workflows: the tiers
+    remain GridQ's own, the one definition a developer and CI both run. NeuraEnergy/uk keeps its own copies.
+  - (c) **Path gating by a `changes` job, not by `on.paths`.** The job diffs the event's range (PR base to
+    head; push before to after) for `gridq/**` or the workflow file. On a site-only change the four GridQ
+    jobs skip and `ci-gate` passes with "no GridQ change"; on any GridQ change `ci-gate` requires all four to
+    succeed. A new branch, an undiffable history or a manual run counts as a GridQ change. With `on.paths`
+    a site-only PR would never report `ci-gate`, and a required check that never reports blocks the merge.
+  - (d) **Triggers:** every `pull_request`; `push` to `main` and `neura/**` (the uk repo's `roadmap/**` is
+    NeuraMap's `neura/**`); `workflow_dispatch`.
+  - (e) **The seven ruff errors the gate surfaced are fixed** (`conftest.py`, a comment in
+    `tests/ops/test_demonstrator_mw.py`), and `conftest.py` joins the format check. No behaviour changes.
+- **Reason.** The gate must run where GridQ is built, report on every PR so it can be required, and stay one
+  definition.
+- **Alternatives considered.** Keeping the gridq copies as uk-only documentation (dead code that reads as
+  live); a thin root workflow calling a reusable workflow under `gridq/.github` (GitHub only calls reusable
+  workflows from `.github/workflows/`); workflow-level `paths` filters (blocks site-only PRs once required).
+- **Consequences.** Branch protection, when the owner turns it on, requires the one check `ci-gate`.
+
+### D261 — The nightly tests `neura/gridq`, and its clock starts when the file reaches `main`
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-PLAT-01). Executed for Olly.
+  It is not the owner's own words. Placeholder number, renumbered at merge.
+- **Context.** The uk nightly checked out `main`. NeuraMap's `main` is Karim's site and has no `gridq/`;
+  GridQ's integration branch is `neura/gridq`. GitHub fires `schedule` only from the workflow file on the
+  default branch (`main`).
+- **Decision.**
+  - (a) A scheduled run tests `neura/gridq`; a manual run, or a push to a `neura/**` branch that changes the
+    nightly file, tests the branch it ran on. A `resolve` job fixes the commit once, so every shard tests the
+    same commit, and the published record (`nightly-results.json`) names the branch, commit and run id.
+  - (b) The schedule is not forced on now: neither changing the fork's default branch nor pushing to
+    Karim's `main` is this package's to do. Until `gridq-nightly.yml` reaches `main` (by the PR route of the
+    NeuraMap home rule), the nightly runs on dispatch (`gh workflow run gridq-nightly.yml --ref <branch>`).
+- **Reason.** Test what is integrated, publish which commit the counts are for, and do not change Karim's
+  branch or the fork's settings from a CI package.
+- **Alternatives considered.** Making `neura/gridq` the default branch (changes what every visitor and PR
+  sees); a scheduler workflow pushed to `main` now (an unreviewed change to Karim's branch).
+- **Consequences.** The 02:17 UTC clock starts the day the file lands on `main`; until then a person or
+  session dispatches it.
+
+### D262 — Acceptance 1 is proved by a throwaway PR; protection is the owner's switch
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-PLAT-01). Executed for Olly.
+  It is not the owner's own words. Placeholder number, renumbered at merge.
+- **Decision.** No branch protection is changed here: the integrator pushes merges straight to
+  `neura/gridq`, and requiring checks on it changes how every package lands. The gate is proved instead by a
+  PR inside the fork with a deliberately broken golden pin, on which `ci-gate` fails (PR and run ids in the
+  handoff entry), then closed and its branch deleted. "Cannot merge" becomes a hard block when the owner
+  requires the status check `ci-gate` (workflow "GridQ CI") on `neura/gridq` (and `main` once GridQ is there),
+  with "Require branches to be up to date" on and no bypass for administrators if pushes must go through PRs.
+- **Reason.** The check exists and fails on a break; whether merges must wait for it is a process decision
+  for the owner.
+- **Alternatives considered.** Turning protection on now (blocks the integrator's direct pushes unannounced).
+- **Consequences.** Until protection is on, a red `ci-gate` warns but does not stop a direct push.
+
+### D263 — Thermal pins made platform-independent, and re-minted once
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-PLAT-01). Executed for Olly.
+  It is not the owner's own words. Placeholder number, renumbered at merge.
+- **Context.** The first GitHub run (CI 46411727727, ubuntu-latest x86-64) failed two pins that pass on
+  the arm64 Mac where they were minted: the IC-11 1.2.0 surface fixtures (WP-THERM-12) and the reference-
+  policy trajectory (WP-THERM-05). A diagnostic run (46415706469) compared every intermediate with the Mac:
+  - **libm `cos`.** On the fixture year's 17,664 seasonal angles Apple's libm is 1 ULP off the correctly
+    rounded value at 799; glibc matches it at those angles. That moved the drivers' temperature bytes, so
+    the surface's `input_hash` and every hash bound to it. Every rendered figure was identical.
+  - **Fused multiply-add.** numpy's `Generator.uniform` computes `lo + (hi - lo) * u` in C; on arm64 the
+    compiler fuses it, so about 2 % of draws (449 of 20,000 measured) round differently from x86-64. That
+    moved 30 of 1,440 minutes' extraction by 1 ULP (running units identical) and the trajectory hash.
+- **Decision.**
+  - (a) The fixture's trig is correctly rounded in pure `decimal` arithmetic (`_thermal_fixture._cr_trig`,
+    50 digits; 50 and 90 digits agree on every angle), the same on every platform. The harness draws
+    `lo + (hi - lo) * u` in Python floats (`_thermal_harness._uniform`), the same on every platform.
+  - (b) The pins are re-minted once, to the values this platform-free code gives. The base trajectory pin is
+    `sha256:5794c11a...d5ec95`, the hash x86-64 computed from the unchanged code in run 46411727727, now
+    reproduced bit for bit on the Mac: a cross-check of the diagnosis. Old values are kept beside the new
+    ones in `test_thermal_controller_comfort_cost.py` and `_contracts_support.py`.
+  - (c) Only hash fields move in the nine IC-11 1.2.0 fixtures (`input_hash`, `availability_hash`,
+    `turn_up_hash`, `instruction_hash`) and in their golden content hashes; every figure is byte-identical,
+    and the 1.2.0 schemas and their archive pins are untouched.
+- **Reason.** A pin that only one machine can pass is not a gate: CI is Linux and so is the Dockerfile, and
+  a pin over exact floats must rest on arithmetic every platform rounds the same way. The check is kept at
+  full strength (exact hashes), not loosened to a tolerance.
+- **Alternatives considered.** Committing Apple's cos values as data (keeps the old pins, but enshrines one
+  vendor's rounding error and adds a 140 KB table); per-platform pins (two truths); tolerance comparisons
+  (weaker than the exact pin the packages chose); pinning the Linux values without changing the code (the Mac
+  would then fail).
+- **Consequences.** A future pin over floats from transcendental functions or from numpy's compiled random
+  distributions needs the same care; the nightly and the PR gate on Linux will show it at once.
+
 ### D259 — The registry's git commit date is not a time anchor; the stated bound is checked against third-party anchors
 
 - **Date:** 2026-11-30

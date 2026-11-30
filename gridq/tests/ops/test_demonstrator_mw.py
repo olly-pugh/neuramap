@@ -409,9 +409,10 @@ def test_no_admissible_filling_of_a_exceeds_the_site_bound(ev_root: Path) -> Non
 #: Re-pinned at WP-LEDGER-04 (was sha256:2fb489da...bd90cc32): the three baseline terms were
 #: re-bound (D247), so `definitions_hash` moved.
 #: Re-pinned again at the WP-THERM-12 integration merge: IC-11 1.2.0 archived 1.1.0, so
-#: c.asset_evidence_metered was re-bound to ic11_thermal_flex_availability 1.2.0, whose /evidence_class
-#: and /site_id are identical to 1.1.0's. After both re-bindings `definitions_hash` is still the only
-#: field that differs from the 2fb489da worked count (compared field by field at the LEDGER-04 merge).
+#: c.asset_evidence_metered was re-bound to ic11_thermal_flex_availability 1.2.0, whose
+#: /evidence_class and /site_id are identical to 1.1.0's. After both re-bindings
+#: `definitions_hash` is still the only field that differs from the 2fb489da worked count
+#: (compared field by field at the LEDGER-04 merge).
 GOLDEN_WORKED_COUNT = "sha256:b776f80a223babfb3396b5ae6313c43541e536e4199ad100a8768892fb4de623"
 
 

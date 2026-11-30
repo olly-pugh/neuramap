@@ -19,7 +19,7 @@
   "kind": "modelled",
   "model": "gridq.thermal.thermal_plant_model [stand-ins: chiller_count, chw_setpoint_c, dew_point_max_c, dew_point_min_c, drivers, hall_capacitance, hall_to_loop_ua_kw_per_k, inlet_baseline_max_c, inlet_baseline_min_c, loop_band_max_c, loop_band_min_c, loop_capacitance, min_off_min, min_part_load_ratio, min_run_min, regimes[0], regimes[1], standby_running, switch_temperature_c, unit_capacity_kwth]",
   "model_version": "1.0.0",
-  "input_hash": "sha256:193c72f56fa0d2a7fde64461440a14d44e5822912c39a975e0f59c2dcc3a698c",
+  "input_hash": "sha256:6b4846067201dbf8933014ebc641b58211548971fe62be1a9edcbd5e4c336e1b",
   "calibration_evidence": []
  },
  "limits": {

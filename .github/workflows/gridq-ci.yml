@@ -1,0 +1,210 @@
+# GridQ CI (WP-PLAT-01, spec E-05) for NeuraMap, where GridQ lives under gridq/.
+#
+# ruff, mypy, the fast test tier and the golden pins run on every pull request, every push to main
+# and every push to a neura/** branch, whenever the change touches gridq/** (or this file). A change
+# that touches only Karim's site (index.html, js/, css/, data/, pipelines/ ...) does not run the
+# GridQ suite: the `changes` job finds no GridQ path, the four GridQ jobs are skipped, and ci-gate
+# reports success with "no GridQ change". The gate therefore always reports, so it can be a
+# required check without blocking site-only pull requests.
+#
+# Branch protection (the owner's switch, not set here): require the status check "ci-gate"
+# (workflow "GridQ CI") on the protected branch. ci-gate fails when, for a GridQ change, any job
+# above it failed, was cancelled or was skipped, so a PR that breaks ruff, mypy, a fast-tier test or
+# a golden pin cannot merge. The slow and heavy modules run in the nightly (gridq-nightly.yml).
+#
+# Environment: GridQ's deployment lock (gridq/requirements.txt, the Dockerfile's exact install) with
+# the one departure in LOCK_GAPS, plus the dev toolchain pinned to the versions the uk .venv runs, on
+# the Dockerfile's Python (3.12) and its determinism settings (single-threaded numerics, UTC, C
+# locale). gridq is installed editable, so `import gridq` works without PYTHONPATH=src (pytest also
+# adds src/ itself through pyproject's pythonpath). Tiers: gridq/.github/ci/run_tests.sh.
+#
+# Customer data: none is in this repository and none is needed. gridq/conftest.py deselects the
+# tests in gridq/neuramap_customer_data_tests.txt because gridq/data/sites is absent, exactly as on
+# a developer's NeuraMap checkout.
+
+name: GridQ CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, 'neura/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gridq-ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: gridq
+    shell: bash
+
+env:
+  PYTHONUNBUFFERED: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  TZ: UTC
+  LANG: C.UTF-8
+  LC_ALL: C.UTF-8
+  OMP_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+  NUMEXPR_NUM_THREADS: "1"
+  POLARS_MAX_THREADS: "1"
+  # One departure from requirements.txt, pinned to the uk .venv's version until the owner updates
+  # the lock (measured 2026-11-16):
+  # - openpyxl: a declared runtime dependency (pyproject.toml) the lock omits; .xlsx ingestion
+  #   fails on the lock alone.
+  # highspy is not a departure: D63 (2026-11-22) moved the lock to 1.15.1, the version the golden
+  # pins were minted on. Installing it here a second time would hide a future lock drift.
+  LOCK_GAPS: openpyxl==3.1.5
+  # The dev toolchain, pinned. Keep in step with the uk .venv.
+  DEV_TOOLS: pytest==9.1.1 pytest-xdist==3.8.0 ruff==0.16.1 mypy==2.3.0 httpx==0.28.1
+
+jobs:
+  changes:
+    # Does this event touch GridQ? A push that opens a branch, a history GitHub cannot diff, and a
+    # manual run all count as "yes": the suite runs whenever the answer is not a proven "no".
+    name: GridQ changed?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      gridq: ${{ steps.diff.outputs.gridq }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - id: diff
+        working-directory: .
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          case "$EVENT" in
+            pull_request) range="$PR_BASE...$PR_HEAD"; base="$PR_BASE" ;;
+            push) range="$BEFORE..$GITHUB_SHA"; base="$BEFORE" ;;
+            *) base="" ;;
+          esac
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "No diffable base ($EVENT): run the GridQ suite."
+            echo "gridq=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only "$range")
+          hits=$(printf '%s\n' "$files" \
+            | grep -E '^(gridq/|\.github/workflows/gridq-ci\.yml$)' || true)
+          if [ -n "$hits" ]; then
+            echo "GridQ paths changed in $range:"; printf '%s\n' "$hits" | head -50
+            echo "gridq=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No GridQ path changed in $range: the GridQ suite is skipped."
+            echo "gridq=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  lint:
+    name: ruff + mypy
+    needs: changes
+    if: ${{ needs.changes.outputs.gridq == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: gridq/requirements.txt
+      - name: Install (lock + dev tools)
+        run: |
+          python -m pip install --only-binary=:all: -r requirements.txt
+          python -m pip install --only-binary=:all: $LOCK_GAPS $DEV_TOOLS
+          python -m pip install --no-deps -e .
+      - name: ruff check
+        run: ruff check .
+      - name: ruff format --check (code)
+        if: ${{ !cancelled() }}
+        run: ruff format --check src tests .github/ci conftest.py
+      - name: mypy
+        if: ${{ !cancelled() }}
+        run: mypy
+
+  fast-tier:
+    name: fast tier
+    needs: changes
+    if: ${{ needs.changes.outputs.gridq == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: gridq/requirements.txt
+      - name: Install (lock + dev tools)
+        run: |
+          python -m pip install --only-binary=:all: -r requirements.txt
+          python -m pip install --only-binary=:all: $LOCK_GAPS $DEV_TOOLS
+          python -m pip install --no-deps -e .
+      - name: Fast tier (E-05 bound enforced by this step's 10-minute timeout)
+        timeout-minutes: 10
+        run: .github/ci/run_tests.sh fast -q --durations=25 --junitxml=fast-tier.xml
+      - name: Publish counts
+        if: ${{ !cancelled() }}
+        run: |
+          python .github/ci/junit_summary.py summary.md summary.json fast-tier.xml \
+            | tee -a "$GITHUB_STEP_SUMMARY" || true
+
+  golden-pins:
+    # The golden pins run a full demo quote twice at import, so they run alone (see the tier script).
+    name: golden pins
+    needs: changes
+    if: ${{ needs.changes.outputs.gridq == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: gridq/requirements.txt
+      - name: Install (lock + dev tools)
+        run: |
+          python -m pip install --only-binary=:all: -r requirements.txt
+          python -m pip install --only-binary=:all: $LOCK_GAPS $DEV_TOOLS
+          python -m pip install --no-deps -e .
+      - name: tests/test_determinism_golden.py
+        run: .github/ci/run_tests.sh module tests/test_determinism_golden.py -q
+
+  ci-gate:
+    name: ci-gate
+    if: ${{ always() }}
+    needs: [changes, lint, fast-tier, golden-pins]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every required job succeeded
+        working-directory: .
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          GRIDQ: ${{ needs.changes.outputs.gridq }}
+          LINT: ${{ needs.lint.result }}
+          FAST: ${{ needs.fast-tier.result }}
+          GOLDEN: ${{ needs.golden-pins.result }}
+        run: |
+          echo "changes=$CHANGES gridq=$GRIDQ lint=$LINT fast-tier=$FAST golden-pins=$GOLDEN"
+          test "$CHANGES" = "success"
+          if [ "$GRIDQ" = "false" ]; then
+            echo "No GridQ change: nothing to gate."
+            exit 0
+          fi
+          test "$GRIDQ" = "true"
+          test "$LINT" = "success"
+          test "$FAST" = "success"
+          test "$GOLDEN" = "success"

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import functools
 from datetime import UTC, datetime
+from decimal import Decimal, localcontext
 from typing import Any, Final, Literal
 
 import numpy as np
@@ -129,6 +130,48 @@ START: Final = datetime(2025, 1, 1, tzinfo=UTC)
 N_HALF_HOURS: Final = 366 * 48 + 96
 
 
+def _cr_trig(kind: Literal["sin", "cos"], x: np.ndarray) -> np.ndarray:
+    """Correctly rounded ``sin``/``cos`` of each double in ``x``, in pure decimal arithmetic.
+
+    The pins built on this fixture (the IC-11 1.2.0 surface's ``input_hash`` over the drivers'
+    bytes, the reference-policy trajectory, the fixtures bound to them) need the drivers
+    bit-identical on every platform. libm does not give that: neither glibc's nor Apple's ``cos``
+    is guaranteed correctly rounded, and on the seasonal angles here Apple's arm64 libm (where the
+    pins were first minted) is 1 ULP off the correctly rounded value at 799 of 17,664 angles while
+    glibc (GitHub's runner, the Dockerfile's Linux) matches it (WP-PLAT-01, D263).
+    ``numpy``'s ufuncs follow the platform the same way. A Taylor series on the double's exact
+    value at 50 significant digits, then one correctly rounded conversion to float, is the same
+    on every platform; 50 and 90 digits agree on every angle here."""
+    out = np.empty(x.size, dtype=np.float64)
+    with localcontext() as ctx:
+        ctx.prec = 50
+        eps = Decimal(10) ** -45
+        for i, v in enumerate(x):
+            xd = Decimal(float(v))
+            x2 = xd * xd
+            term = Decimal(1) if kind == "cos" else xd
+            total, n = term, (0 if kind == "cos" else 1)
+            while abs(term) >= eps:
+                term = -term * x2 / ((n + 1) * (n + 2))
+                n += 2
+                total += term
+            out[i] = float(total)
+    out.flags.writeable = False
+    return out
+
+
+@functools.cache
+def _shapes() -> tuple[np.ndarray, np.ndarray]:
+    """The day shape ``sin`` and the seasonal ``cos`` over the fixture year, computed once."""
+    j = np.arange(N_HALF_HOURS)
+    hours = (j % 48) / 2.0
+    day = j / 48.0
+    return (
+        _cr_trig("sin", (hours - 9.0) / 24.0 * 2 * np.pi),
+        _cr_trig("cos", (day - 15.0) / 365.0 * 2 * np.pi),
+    )
+
+
 def drivers(seed: int = 20261126, flat: bool = False) -> DriverSeries:
     """An invented year: heat to extract 430-760 kWth with a day shape, and a dry bulb with a
     seasonal and daily swing. Each half-hour carries a +-25 kWth and +-0.6 °C bound.
@@ -137,19 +180,13 @@ def drivers(seed: int = 20261126, flat: bool = False) -> DriverSeries:
     variant whose chillers have almost no capacity above the peak load."""
     rng = np.random.default_rng(seed)
     j = np.arange(N_HALF_HOURS)
-    hours = (j % 48) / 2.0
-    day = j / 48.0
+    day_sin, season_cos = _shapes()
     if flat:
         heat = np.clip(590.0 + rng.normal(0, 4, j.size), 590.0, 600.0)
     else:
-        heat = 590.0 + 110.0 * np.sin((hours - 9.0) / 24.0 * 2 * np.pi)
+        heat = 590.0 + 110.0 * day_sin
         heat = np.clip(heat + rng.normal(0, 15, j.size), 450.0, 740.0)
-    temp = (
-        11.0
-        - 7.0 * np.cos((day - 15.0) / 365.0 * 2 * np.pi)
-        + 4.0 * np.sin((hours - 9.0) / 24.0 * 2 * np.pi)
-        + rng.normal(0, 0.8, j.size)
-    )
+    temp = 11.0 - 7.0 * season_cos + 4.0 * day_sin + rng.normal(0, 0.8, j.size)
     return DriverSeries(
         start_utc=START,
         heat_lo_kwth=heat - 25.0,

@@ -7,7 +7,7 @@
   "kind": "thermal_flex_availability_ref",
   "contract": "IC-11",
   "contract_version": "1.2.0",
-  "availability_hash": "sha256:c31edd3382ddee5105eecfedfab4f040ee0c5d81cc44dbc935eedcff3e9618ff"
+  "availability_hash": "sha256:c3a435c11f7ea4493c98f95eef28ff1318d68f80d1d64989366fa1a36ace56b6"
  },
  "issued_at": "2027-01-12T13:00:00Z",
  "issuer_role": "neura_dispatch",
@@ -25,7 +25,7 @@
   "kind": "thermal_turn_up_availability_ref",
   "contract": "IC-11",
   "contract_version": "1.2.0",
-  "turn_up_hash": "sha256:0378ff121deac9e674d0e2ef0a8579aaf631c0240e65d75adb9e6704a5d1f8bd"
+  "turn_up_hash": "sha256:02c23f117a884338a51183db9a95ea87f23ae8ec10d3dcd9764fa3e5c737b7e2"
  },
  "direction": "increase",
  "increase_kw": 5,

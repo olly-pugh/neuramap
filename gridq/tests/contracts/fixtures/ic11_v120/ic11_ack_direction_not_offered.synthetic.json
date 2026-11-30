@@ -3,7 +3,7 @@
  "contract_version": "1.2.0",
  "ack_id": "SYNTHETIC-IC11-V120-ACK-0002",
  "instruction_id": "SYNTHETIC-IC11-V120-TURN-UP-TIGHT-0001",
- "instruction_hash": "sha256:90043280c4fcce43354e69a27df81547b478d619b547307542442ee4beef5bb2",
+ "instruction_hash": "sha256:573ee6ff52956ece62e7c5351fa8dfd53c6403c41003d1b324c2e8a689c1ab0b",
  "acknowledged_at": "2027-01-12T13:01:00Z",
  "responder_id": "SYNTHETIC-thermal-controller",
  "response": {

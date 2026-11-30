@@ -339,7 +339,8 @@ def _ups_loss(
     per_module = fp[rows, idx - 1] + w * (fp[rows, idx] - fp[rows, idx - 1])
     per_module = np.maximum(per_module, 0.0)
     loss = (modules * per_module * phase_live).sum(axis=1)
-    overload = ((lf > 1.0 + _EPS) & (phase_live > 0)).any(axis=1)
+    # np.asarray: numpy 2.4's stubs (the lock) type .any(axis=...) as possibly a scalar bool.
+    overload = np.asarray(((lf > 1.0 + _EPS) & (phase_live > 0)).any(axis=1))
     return loss, overload
 
 

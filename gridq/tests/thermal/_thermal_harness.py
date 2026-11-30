@@ -87,6 +87,17 @@ def _bounds(variant: str) -> list[tuple[float, float, float, float]]:
     return [(float(a), float(b), float(c), float(d)) for a, b, c, d in rows]
 
 
+def _uniform(rng: np.random.Generator, lo: float, hi: float) -> float:
+    """``rng.uniform(lo, hi)`` rounded the same on every platform: the same draw from the same
+    bit generator, but ``lo + (hi - lo) * u`` in Python floats, two rounded operations.
+
+    numpy computes the same expression in C, and on arm64 the compiler fuses it into one
+    multiply-add, which rounds once: about 2 % of draws differ by 1 ULP from GitHub's x86-64
+    runner, and the reference-policy trajectory pin, a hash of exact floats, moved with them
+    (WP-PLAT-01, D263)."""
+    return lo + (hi - lo) * float(rng.random())
+
+
 @dataclass
 class Drive:
     """Load and dry bulb for each minute of a run, from the fixture's driver year."""
@@ -102,7 +113,7 @@ class Drive:
         j = int((at - SHIFT - fx.START) // timedelta(minutes=30))
         xl, xh, tl, th = _bounds(self.variant)[j]
         if self.mode == "random":
-            x, t = float(self.rng.uniform(xl, xh)), float(self.rng.uniform(tl, th))
+            x, t = _uniform(self.rng, xl, xh), _uniform(self.rng, tl, th)
         else:
             holding = any(s <= at < e for s, e in self.windows)
             x = xl if holding else xh

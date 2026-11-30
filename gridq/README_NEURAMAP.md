@@ -32,4 +32,14 @@ PYTHONPATH=src .venv/bin/python -m gridq.contracts --check
 bash .github/ci/run_tests.sh fast
 ```
 
+(`run_tests.sh` runs pytest with `-n`, so also install `pytest-xdist`.)
+
+## CI
+
+GitHub runs only the repository root's workflows, so GridQ's CI is `.github/workflows/gridq-ci.yml`
+and `gridq-nightly.yml` at the NeuraMap root (WP-PLAT-01). Every pull request and every push to
+`main` or `neura/**` that touches `gridq/` runs ruff, mypy, the fast tier and the golden pins; the
+single check `ci-gate` sums them. The nightly runs the full suite on `neura/gridq` and publishes the
+pass and fail counts. Neither needs customer data.
+
 No licence has been granted yet; all rights are reserved by Neura Energy until one is added.
