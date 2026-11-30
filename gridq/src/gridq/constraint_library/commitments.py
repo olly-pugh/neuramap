@@ -5,7 +5,7 @@ committed kW fits inside the deliverable envelope, so no kW is double-sold) and
 ``commitment_held_state_of_energy`` (``soe_t ≥ soe_floor + held/η_dis`` through the windows, B-01 +
 D-169). The kind registry below says how every descriptor kind on the dispatch seam is treated.
 
-Library 1.1.0 (WP-SIZE-03, D-NEW-SIZE03-5) adds two kinds a stacking allocator emits:
+Library 1.2.0 (WP-SIZE-03, D-NEW-SIZE03-5) adds two kinds a stacking allocator emits:
 ``stacking_hold_up`` / ``stacking_hold_down`` (``commitment_stacking_hold``: MW a sale holds in each
 direction, summed into the up aggregate row and a new down aggregate row) and ``sale_bar``
 (``commitment_sale_bar``: a sale the rules bar in the windows, read by the solver's objective and
@@ -48,7 +48,7 @@ from gridq.schemas import AvailabilityCommitment, MarketStream
 STRUCTURAL_KINDS = frozenset({"connection_limit", "throughput_cap", "export_limit"})
 COMPILED_KINDS = frozenset({"availability_window", "held_state_of_energy"})
 DEFERRED_KINDS = frozenset({"deliverability"})
-# WP-SIZE-03 (library 1.1.0). A stacking hold is the MW a sale holds in one direction through its
+# WP-SIZE-03 (library 1.2.0). A stacking hold is the MW a sale holds in one direction through its
 # windows, as a stacking allocator resolved it for one candidate. ``up`` sums into the same
 # aggregate row as ``availability_window``; ``down`` sums into its mirror,
 # ``availability_reserve_aggregate_down`` (net withdrawal plus the summed held kW inside the same

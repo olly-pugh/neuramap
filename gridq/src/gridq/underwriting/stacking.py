@@ -16,7 +16,7 @@ constraints for one site at one candidate power, so **no MW is sold twice in any
   exclusive with it on the unit. Otherwise it holds ``min(claim, envelope - MW already held by
   the sales it splits with)``. A sale that co-delivers needs no room of its own.
 - **What reaches the solver.** A held sale becomes a ``stacking_hold_up`` / ``stacking_hold_down``
-  descriptor (library 1.1.0: summed into the reserve rows, so the dispatch cannot spend the held
+  descriptor (library 1.2.0: summed into the reserve rows, so the dispatch cannot spend the held
   MW). A barred sale becomes a ``sale_bar`` descriptor (the DFS price is zeroed, wholesale export
   is fixed at zero, through the windows).
 - **What reaches the money.** `StackingEnforcer` records every allocation it hands out at a

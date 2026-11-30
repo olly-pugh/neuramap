@@ -32,10 +32,111 @@ All meaningful changes to this project. Newest first. Dates are ISO (YYYY-MM-DD)
   each local-flex award's product and direction (DNO); confirmation FMR-RSR v3.0 is current (Elexon); the DSO
   position on wholesale trading inside an award window (a blank cell).
 
+## 2026-11-27 — WP-SIZE-11: compute envelopes as conditional resources (`constraint_library.compute`)
+
+- **Releases `conditional_compute_resource`** (spec B8-03: envelopes enter A5/B2 "as conditional
+  resources only"; D216 to D221, renumbered at merge). A declared IC-9 compute turn-down
+  envelope enters the dispatch through one library module, so the sizer and live dispatch take it from
+  the same rows.
+  - **Library 1.1.0** (a minor: four added constraints, no existing row changed). New family
+    `conditional_resource`: `compute_turn_down_limit`, `compute_call_shape`, `compute_call_budget`,
+    `compute_meter_displacement`. `compute_resource` resolves a declaration onto a solve's half-hours
+    through the contract's own readers (`offered_at`, `stack_at`, `call_budget_used`);
+    `compile_conditional_compute` adds the rows and the objective term; `account_conditional_compute`
+    turns the solved calls into IC-9 `ProposedCall`s, checks each with `check_call` and credits only
+    the accepted ones at the contract's prices.
+  - **Conditional by construction.** Compiled only on an overlay solve
+    (`optimisation/compute_overlay.py`: `solve_with_compute_turndown` for sizing,
+    `solve_window_with_compute` for a live window through `solve_window_outcome`). The floor solve is
+    the solver's own; the outcome (`ConditionalComputeOutcome`) is fixed `conditional`, never in the
+    priced floor, and net of the floor £ the overlay's battery gave up. No IC-12 or IC-9 change.
+  - **Solver hooks** (`milp_solver.py`): one keyword, `compute_resource=None`, on `_solve_milp` and
+    `solve_window_outcome`. `None` adds nothing.
+- **Criterion 2, byte for byte.** Every model the dispatch suites build (`test_optimisation_milp_solver`,
+  `_commitments`, `_provisioning`, `test_mpc_solver`, `test_reactive_power`,
+  `test_milp_dispatch_physics`, `test_constraint_library`, `test_mpc_infeasibility_regression`) was
+  written as an LP file on the base (61ed2b7) and on this branch: 483 files each side, the same
+  names. 482 were byte-identical on the first pass. The one that was not
+  (`test_g2_adversarial_spread_no_co_dispatch_and_clean_arbitrage`) differed only in the last printed
+  digit of some objective coefficients. Re-captured four times on the branch (alone three times and
+  in its module once), it matched the base byte for byte every time. The first-pass difference did
+  not reproduce, and its cause was not found.
+  The golden tier (`tests/test_determinism_golden.py`) passed with no golden file changed.
+- **Tests:** `tests/test_conditional_compute.py` (14, in `SLOW_MODULES`: 66 s on a loaded machine),
+  all declarations SYNTHETIC;
+  `tests/test_constraint_library.py` follows the new module and version.
+- **Not wired:** `MpcDispatchSolver`'s loop carries no declaration (B2 scope; WP-SIZE-03 is changing
+  the solver in parallel). The window path it would call is wired and tested.
+## 2026-11-26 — WP-SITE-05: standby and on-site generation resources (`onsite_generation_model`)
+
+- **New input record** `gridq.adequacy.onsite_generation_model` 1.0.0 (spec A3-05;
+  D210 to D215, numbered at merge). It declares:
+  - gensets, with rating, start time, operation mode and cover permission;
+  - fuel stores, with stated endurance or tank and burn curve, opening level and resupply;
+  - permit and emissions run-hour limits (MCPD, Specified Generator, other permit or planning
+    condition), each with a cap, a window, what is counted and a dated used balance;
+  - test-run schedules;
+  - co-located AD, EfW or PV as adequacy resources;
+  - the start contingency, and detection and transfer times.
+
+  Every unknown is a typed ask and earns zero credit. "No limit" and "no tests" must be stated.
+- **Run-hour ledger (acceptance 1).**
+  - `gridq.adequacy.standby` plans tests and restriction cover per scenario. It does not depend on
+    the draw and never reads the battery.
+  - `RunLedger._grant` is the only constructor of `GensetRun`. It grants the longest prefix that keeps
+    every enforced limit and fuel store whole.
+  - Evidence: a 40-case property test against an independent brute-force recount, an AST test of the
+    choke point, and three ledger mutants, all killed.
+- **Required BESS energy (acceptance 2).** `required_bess_energy` releases
+  `gridq.adequacy.required_bess_energy` 1.0.0.
+  - It is an exact sequent-peak single pass, with and without gensets, plus `genset_displaced_kwh`.
+  - It is cross-checked against the kernel at `E*` and `E* - 1`.
+  - A property test shows removing gensets never lowers it. In the strict fixture it rises from 339
+    to 1961 kWh.
+- **`gridq.adequacy_result` 1.1.0**, a sibling record. It is emitted only when `run_adequacy` is given
+  `generation`.
+  - It embeds the model, the plans and the findings.
+  - Its `without_generation` counterfactual is the 1.0.0 run, whose simulation hash equals the
+    WP-SITE-04 golden.
+  - A nonconforming test schedule withholds `approved_for_use`.
+  - The 1.1.0 golden is pinned in `tests/test_onsite_result.py`.
+- **Standby floor seam.** `size_floor(..., standby=model)` resolves `DerivedFromStandby` as detection
+  plus carry start plus transfer, and renders floor-statement format 1.1.0.
+- **Unchanged.**
+  - The three WP-SITE-04 golden hashes in `tests/test_adequacy_reproducible.py` hold. The generation
+    input is optional, and without it every record is 1.0.0 byte for byte.
+  - `AdequacyResult`'s validator was factored into `check_result` with no change of behaviour.
+- **IC-4 G10** was added to `IC4_INVENTORY.md`: an evidence type for the declared generation model,
+  for the next IC-4 minor. No contract or schema changes.
+
+## 2026-11-26 — WP-THERM-05: ThermaFlex IT-safety objective mode (`thermaflex_dc_controller`)
+
+- **Releases `gridq.thermal.thermaflex_dc_controller`** (spec TF-02; D205 to D209, numbered
+  at merge). The objective mode "flexibility within IT-safety limits" beside the comfort/cost mode,
+  with the thermal limits as hard constraints. Clean room (ADR-D7 option (c)): no ThermaFlex code,
+  document or parameter.
+  - **`comfort_cost`:** the `ComfortCostPolicy` seam and the clean-room reference
+    `SetpointHoldingPolicy` (not ThermaFlex). The IT-safety mode is an overlay on the policy.
+  - **`safety_filter`:** the run-time filter, the only safety argument. A forward-invariant safe set
+    over the WP-THERM-03 deviation state; each minute's deficit is applied only if the minute's exact
+    extremes and end stay in it.
+  - **`controller`:** `DcController`. IC-11 admission at receipt (reason precedence, partial
+    acceptance, booking ledger, replay), the filtered minute, switch-off with a lockout guard,
+    repayment at the certified surplus, mode transitions ("release, then repay") and one `EventRecord`
+    per instruction.
+- **Acceptance (1)**, never a limit broken under any instruction, in simulation: an independent exact
+  closed-loop plant (`tests/thermal/_thermal_closed_loop.py`), a seeded fuzzer over nine instruction
+  classes on both fixture variants, admission-bypass runs, transitions, mutation checks and a
+  cross-check against the WP-THERM-03 Euler oracle.
+- **Acceptance (2)**, comfort/cost unchanged: non-interference over arbitrary policies (exact object
+  identity, one call per minute), golden pins of the reference trajectory, and a reversion test.
+- **No contract change.** IC-11 1.1.0 is used as frozen; the event record and a late-receipt or
+  revocation message are named asks for a later IC-11 version (WP-THERM-07, WP-THERM-12).
+
 ## 2026-11-26 — WP-SITE-06: ramp, RVC and ride-through screens with a PSAL handoff (`gridq.ramp_ridethrough`)
 
 - **New package `gridq.ramp_ridethrough`** releases `ramp_ridethrough_screen` (spec A3-03, A3-04;
-  D199 to -6, renumbered at merge). `screen_ramp_ridethrough` returns one
+  D199 to D204, renumbered at merge). `screen_ramp_ridethrough` returns one
   `gridq.ramp_ridethrough_screen` 1.0.0 record, with no float anywhere and a `screen_hash`.
   - **Ramp** (D200). The site import ramp is checked against the IC-1 `ramp` terms, the only
     source of a limit (G99 10.3.4). The record carries the PPC settings check, the admissible envelope
@@ -62,7 +163,7 @@ All meaningful changes to this project. Newest first. Dates are ISO (YYYY-MM-DD)
 
 ## 2026-11-26 — WP-TWIN-01: site twin (`gridq.site_twin`) and reference southbound gateway (`gridq.edge_southbound`)
 
-- **New package `gridq.site_twin`** releases `site_twin` (spec B7-01; D196 to -3, numbered at
+- **New package `gridq.site_twin`** releases `site_twin` (spec B7-01; D196 to D198, numbered at
   merge).
   - **What it twins.** It is an electrical, BESS and thermal twin of a SYNTHETIC site. It is driven by the
     WP-SITE-01 load model (an explicit draw, never a default) and the WP-THERM-03 plant.
