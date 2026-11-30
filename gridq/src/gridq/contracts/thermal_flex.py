@@ -1,4 +1,5 @@
-"""IC-11 thermal flexibility: frozen contract, version 1.1.0 (roadmap WP-THERM-02, NEW-IC-11).
+"""IC-11 thermal flexibility: frozen contract, version 1.2.0 (roadmap WP-THERM-02, NEW-IC-11;
+1.2.0 adds demand increase, WP-THERM-12).
 
 Spec A4-03 and TF-04 cross four workstreams (WS-THERM produces; WS-SITE, WS-SIZE, WS-DISP and
 WS-ATL consume) and spec §10A has no contract for them. This module freezes three payloads:
@@ -13,6 +14,20 @@ WS-ATL consume) and spec §10A has no contract for them. This module freezes thr
 2. `FlexInstruction`: B2 asks ThermaFlex for a reduction (TF-04): id, kW, start, duration, issuer.
 3. `FlexAcknowledgement`: ThermaFlex's answer, bound to the instruction by hash: accepted,
    rejected with a reason code, or partially accepted with a kW.
+
+1.2.0 adds **demand increase (pre-cooling)**, spec B2-04, as two companion payloads that exist only
+at 1.2.0, so no 1.0.0 or 1.1.0 payload, schema or golden hash moves (D240):
+
+4. `ThermalTurnUpAvailability`: per (season, band) cell of a named reduction surface, the kW the
+   plant can **add** for a duration (`TurnUpPoint`), each with its `Payback`: the electricity
+   below baseline after release while the stored cold is returned, as a firm bracket
+   ``[min_energy_kwh, energy_kwh]``. A plant with no turn-up says so (`NoTurnUpCapability`, a
+   finding with a reason code), distinct from `Unknown` (not assessed).
+5. `TurnUpInstruction`: B2 asks for an increase: ``direction`` ``increase``, ``increase_kw``, and
+   ``buys``, the reduction instruction a pre-cool is bought for (D241).
+
+The acknowledgement answers either instruction; `ResponseReason.DIRECTION_NOT_OFFERED` (1.2.0)
+refuses an increase on a surface that declares no turn-up capability.
 
 Spec → this contract:
 
@@ -50,11 +65,19 @@ integer per cent. Reasons, as for IC-2's rational weights: zero must be exactly 
 instructed kW" must give one answer for every consumer; and an integer has one JSON form, so the
 hash never depends on how a producer spelled a number.
 
+**A declared turn-up kW is firm in the same sense** (D240): ``increase_kw`` is
+deliverable for the point's ``duration_min`` at any event start inside the cell, within the
+binding IT-safety band, and its payback stays inside the declared bracket. A reduction that starts
+exactly when the pre-cool it ``buys`` ends keeps every point of its cell firm, and its rebound
+energy is at most ``max(0, rebound.energy_kwh - payback.min_energy_kwh)`` (`chained_rebound`).
+
 Version: ``CONTRACT_VERSION`` (a ``Literal`` on every instance); JSON Schemas frozen at
-``schemas/ic11_thermal_flex_availability.v1.1.0.schema.json``,
-``schemas/ic11_flex_instruction.v1.1.0.schema.json`` and
-``schemas/ic11_flex_acknowledgement.v1.1.0.schema.json``; git tag ``GIT_TAG`` (create on
-commit). Depends on IC-4 v1.1.0 (`EvidenceRef`, `IssuerRole`).
+``schemas/ic11_thermal_flex_availability.v1.2.0.schema.json``,
+``schemas/ic11_flex_instruction.v1.2.0.schema.json``,
+``schemas/ic11_flex_acknowledgement.v1.2.0.schema.json``,
+``schemas/ic11_thermal_turn_up_availability.v1.2.0.schema.json`` and
+``schemas/ic11_turn_up_instruction.v1.2.0.schema.json``; git tag ``GIT_TAG`` (annotated, on the
+commit that completes WP-THERM-12). Depends on IC-4 v1.1.0 (`EvidenceRef`, `IssuerRole`).
 """
 
 from __future__ import annotations
@@ -102,6 +125,7 @@ __all__ = [
     "FlexAcknowledgement",
     "FlexAnswer",
     "FlexInstruction",
+    "FlexInstructionRef",
     "FlexPoint",
     "HumidityLimit",
     "InstructionCheck",
@@ -110,7 +134,11 @@ __all__ = [
     "MeasurementPoint",
     "MeteredBasis",
     "ModelledBasis",
+    "NoTurnUpCapability",
+    "NoTurnUpReason",
+    "PairCheck",
     "PartiallyAccepted",
+    "Payback",
     "Rebound",
     "Rejected",
     "ResponseReason",
@@ -120,25 +148,47 @@ __all__ = [
     "ThermalFlexAvailability",
     "ThermalLimits",
     "TimeBand",
+    "ThermalTurnUpAvailability",
     "TrialledBasis",
+    "TurnUp",
+    "TurnUpAnswer",
+    "TurnUpCell",
+    "TurnUpCheck",
+    "TurnUpGrid",
+    "TurnUpInstruction",
+    "TurnUpPoint",
+    "TurnUpRef",
+    "TurnUpStatus",
     "Unavailable",
     "UnavailableReason",
     "ZeroFlex",
+    "ZeroTurnUp",
     "accepted_kw",
     "availability_ref",
+    "bind_turn_up",
+    "chained_rebound",
     "check_instruction",
+    "check_pair",
+    "check_turn_up_instruction",
     "deliverable_kw",
+    "deliverable_turn_up_kw",
+    "direction_of",
+    "flex_instruction_ref",
     "kw_to_mw",
+    "net_energy_kwh",
     "query",
     "query_at",
+    "query_turn_up",
+    "query_turn_up_at",
+    "turn_up_ref",
     "verify_acknowledgement",
 ]
 
 CONTRACT_ID: Final = "IC-11"
-CONTRACT_VERSION: Final = "1.1.0"
+CONTRACT_VERSION: Final = "1.2.0"
 #: Every version this module reads. The last one is the version it writes.
-SUPPORTED_VERSIONS: Final = ("1.0.0", "1.1.0")
-GIT_TAG: Final = "contracts/ic11-thermal-flex/v1.1.0"
+SUPPORTED_VERSIONS: Final = ("1.0.0", "1.1.0", "1.2.0")
+GIT_TAG: Final = "contracts/ic11-thermal-flex/v1.2.0"
 
 #: The clock every time-of-day band is read on (GB local time; the tariff and DUoS convention).
 CLOCK: Final = "Europe/London"
@@ -276,6 +326,36 @@ class ResponseReason(StrEnum):
     HOST_OVERRIDE = "host_override"
     PLANT_FAULT = "plant_fault"
     TELEMETRY_LOSS = "telemetry_loss"
+    #: 1.2.0: the instruction asks for a direction the surface declares no capability in (an
+    #: increase on a `NoTurnUpCapability` turn-up surface). An acknowledgement labelled below
+    #: 1.2.0 may not carry it.
+    DIRECTION_NOT_OFFERED = "direction_not_offered"
+
+
+class NoTurnUpReason(StrEnum):
+    """1.2.0: why a plant declares no turn-up capability at all (a finding, not "unknown")."""
+
+    #: The running chillers have no capacity above the load (and none can be started in time).
+    NO_SPARE_CAPACITY = "no_spare_capacity"
+    #: The chilled-water band minimum or the IT-inlet lower limit leaves no room to pre-cool.
+    NO_HEADROOM_ABOVE_LOWER_LIMITS = "no_headroom_above_lower_limits"
+    #: The IT-inlet rate-of-change limit binds before 1 kW can be held for 15 minutes.
+    RATE_OF_CHANGE_LIMIT = "rate_of_change_limit"
+    #: The stored cold cannot be returned within the 48 h horizon (minimum part load binds).
+    NO_RETURN_WITHIN_HORIZON = "no_return_within_horizon"
+    #: The controller is not able or not authorised to raise extraction above baseline.
+    NO_CONTROLLABLE_INCREASE = "no_controllable_increase"
+
+
+class TurnUpStatus(StrEnum):
+    """1.2.0: what a turn-up surface says for one start, as a consumer reads it
+    (`TurnUpAnswer.status`). ``no_turn_up_capability`` is a surface-level finding."""
+
+    TURN_UP = "turn_up"
+    ZERO_TURN_UP = "zero_turn_up"
+    UNAVAILABLE = "unavailable"
+    UNKNOWN = "unknown"
+    NO_TURN_UP_CAPABILITY = "no_turn_up_capability"
 
 
 # --------------------------------------------------------------------------------------------
@@ -620,7 +700,7 @@ class ResponseTerms(ContractModel):
 
 @final
 class ThermalFlexAvailability(ContractModel):
-    """IC-11 v1.1.0 availability surface for one site's cooling plant.
+    """IC-11 v1.2.0 availability surface for one site's cooling plant.
 
     Grid: ``seasons`` partition the twelve months; ``bands`` partition the local day; ``cells``
     hold exactly one entry per (season, band), in season order then band order. Each cell is
@@ -633,7 +713,7 @@ class ThermalFlexAvailability(ContractModel):
     """
 
     contract: Literal["IC-11"] = CONTRACT_ID
-    contract_version: Literal["1.0.0", "1.1.0"] = CONTRACT_VERSION
+    contract_version: Literal["1.0.0", "1.1.0", "1.2.0"] = CONTRACT_VERSION
 
     surface_id: _ID
     site_id: NonEmptyStr
@@ -760,7 +840,8 @@ def availability_ref(obj: ThermalFlexAvailability) -> AvailabilityRef:
 
 @final
 class FlexInstruction(ContractModel):
-    """IC-11 v1.1.0: a request to ThermaFlex to reduce cooling demand.
+    """IC-11 v1.2.0: a request to ThermaFlex to reduce cooling demand (an increase is a
+    `TurnUpInstruction`).
 
     ``start`` is on a whole minute; the reduction is held for ``duration_min`` minutes from
     ``start`` (the declared ramp is inside that). ``ack_deadline`` lies in ``(issued_at, start]``.
@@ -768,7 +849,7 @@ class FlexInstruction(ContractModel):
     """
 
     contract: Literal["IC-11"] = CONTRACT_ID
-    contract_version: Literal["1.0.0", "1.1.0"] = CONTRACT_VERSION
+    contract_version: Literal["1.0.0", "1.1.0", "1.2.0"] = CONTRACT_VERSION
 
     instruction_id: _ID
     site_id: NonEmptyStr
@@ -850,10 +931,11 @@ class PartiallyAccepted(ContractModel):
 
 @final
 class FlexAcknowledgement(ContractModel):
-    """IC-11 v1.1.0: ThermaFlex's answer to one `FlexInstruction`, bound to it by hash."""
+    """IC-11 v1.2.0: ThermaFlex's answer to one `FlexInstruction` or `TurnUpInstruction`, bound
+    to it by hash."""
 
     contract: Literal["IC-11"] = CONTRACT_ID
-    contract_version: Literal["1.0.0", "1.1.0"] = CONTRACT_VERSION
+    contract_version: Literal["1.0.0", "1.1.0", "1.2.0"] = CONTRACT_VERSION
 
     ack_id: _ID
     instruction_id: _ID
@@ -866,6 +948,268 @@ class FlexAcknowledgement(ContractModel):
     @classmethod
     def __pydantic_init_subclass__(cls, **kwargs: object) -> None:
         raise TypeError("FlexAcknowledgement is final: a new shape is a new contract version")
+
+    @model_validator(mode="after")
+    def _down_level(self) -> FlexAcknowledgement:
+        # Down-level rule: direction_not_offered exists from 1.2.0 (WP-THERM-12).
+        r = self.response
+        if (
+            self.contract_version != "1.2.0"
+            and isinstance(r, Rejected | PartiallyAccepted)
+            and r.reason_code is ResponseReason.DIRECTION_NOT_OFFERED
+        ):
+            raise ValueError(
+                f"reason_code direction_not_offered is not in IC-11 {self.contract_version}: "
+                "label the acknowledgement 1.2.0"
+            )
+        return self
+
+    def content_hash(self) -> str:
+        return content_hash(self)
+
+
+# --------------------------------------------------------------------------------------------
+# 1.2.0: demand increase (pre-cooling), WP-THERM-12. Companion payloads: they exist only at
+# 1.2.0, so no 1.0.0 or 1.1.0 payload changes shape or hash (D240).
+# --------------------------------------------------------------------------------------------
+
+
+class Payback(ContractModel):
+    """After a turn-up hold is released the plant returns the stored cold: its electrical demand
+    runs **below** the counterfactual baseline until the cold is gone.
+
+    A firm bracket: over the ``recovery_min`` minutes after release, demand
+    is never above baseline, never more than ``peak_kw`` below it, and in total at least
+    ``min_energy_kwh`` and at most ``energy_kwh`` below it. ``energy_kwh`` and ``peak_kw`` are
+    upper bounds (rounded up), ``min_energy_kwh`` a lower bound (rounded down). All zero declares
+    no payback.
+    """
+
+    energy_kwh: Annotated[int, Field(ge=0)]
+    min_energy_kwh: Annotated[int, Field(ge=0)]
+    peak_kw: Kw
+    recovery_min: Minutes
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Payback:
+        if (self.peak_kw == 0) != (self.recovery_min == 0):
+            raise ValueError("a payback with a peak has a recovery time, and only then")
+        if self.energy_kwh * 60 > self.peak_kw * self.recovery_min + 59:
+            raise ValueError("payback energy_kwh exceeds peak_kw x recovery_min")
+        if self.min_energy_kwh > self.energy_kwh:
+            raise ValueError("payback min_energy_kwh exceeds energy_kwh (the bracket is inverted)")
+        return self
+
+
+class TurnUpPoint(ContractModel):
+    """``increase_kw`` can be added above baseline for ``duration_min`` minutes, then the plant
+    pays back ``payback``. Firm in the same sense as a `FlexPoint`: deliverable at any event start
+    inside the cell, within the binding IT-safety band. Always positive (zero is `ZeroTurnUp`)."""
+
+    duration_min: Duration
+    increase_kw: PosKw
+    payback: Payback
+
+
+class TurnUp(ContractModel):
+    """A cell with turn-up: a duration-capability curve, longest hold last. Durations strictly
+    increase and kW strictly decrease, so a curve has one encoding (as `Flex`)."""
+
+    kind: Literal["turn_up"]
+    curve: tuple[TurnUpPoint, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _frontier(self) -> TurnUp:
+        for a, b in zip(self.curve, self.curve[1:], strict=False):
+            if b.duration_min <= a.duration_min:
+                raise ValueError("turn-up durations must be strictly increasing")
+            if b.increase_kw >= a.increase_kw:
+                raise ValueError("turn-up kW must strictly decrease with duration")
+        return self
+
+
+class ZeroTurnUp(ContractModel):
+    """Assessed, offered, and the answer is 0 kW of increase in this cell."""
+
+    kind: Literal["zero_turn_up"]
+    reason: NonEmptyStr
+
+
+class TurnUpCell(ContractModel):
+    season_id: _ID
+    band_id: _ID
+    availability: TurnUp | ZeroTurnUp | Unavailable | Unknown = Field(discriminator="kind")
+
+
+class TurnUpGrid(ContractModel):
+    """The turn-up cells, one per (season, band) of the reduction surface, in its order
+    (`bind_turn_up` checks the order against the surface), with the increase's response terms.
+
+    One form per state: a grid holds at least one cell that is not ``unknown`` (all unknown is
+    the surface-level `Unknown`) and at least one ``turn_up`` or ``unknown`` cell (a grid of
+    only ``zero_turn_up`` and ``unavailable`` cells is `NoTurnUpCapability`)."""
+
+    kind: Literal["turn_up_grid"]
+    response: ResponseTerms | Unknown = Field(discriminator="kind")
+    cells: tuple[TurnUpCell, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _one_form(self) -> TurnUpGrid:
+        keys = [(c.season_id, c.band_id) for c in self.cells]
+        if len(set(keys)) != len(keys):
+            raise ValueError("turn-up cells must name each (season, band) once")
+        kinds = {c.availability.kind for c in self.cells}
+        if kinds == {"unknown"}:
+            raise ValueError("a grid of only unknown cells is the surface-level unknown")
+        if not kinds & {"turn_up", "unknown"}:
+            raise ValueError(
+                "a grid with no turn_up and no unknown cell states no capability: declare "
+                "no_turn_up_capability"
+            )
+        return self
+
+
+class NoTurnUpCapability(ContractModel):
+    """Assessed: the plant offers no demand increase anywhere on the surface, for a coded reason.
+    Distinct from `Unknown` (not assessed): an increase is refused ``direction_not_offered``."""
+
+    kind: Literal["no_turn_up_capability"]
+    reason_code: NoTurnUpReason
+    detail: NonEmptyStr
+
+
+@final
+class ThermalTurnUpAvailability(ContractModel):
+    """IC-11 v1.2.0 turn-up (pre-cooling) availability, the companion of one reduction surface.
+
+    ``reduction`` names the `ThermalFlexAvailability` it extends, by hash; the grid, the limits,
+    the clock and the meaning of a firm kW are that surface's (`bind_turn_up`). ``turn_up`` is a
+    `TurnUpGrid`, a `NoTurnUpCapability` finding, or `Unknown`, never null.
+    """
+
+    contract: Literal["IC-11"] = CONTRACT_ID
+    contract_version: Literal["1.2.0"] = "1.2.0"
+
+    turn_up_id: _ID
+    site_id: NonEmptyStr
+    record_class: Literal["registered", "synthetic_fixture"]
+    #: The reduction surface this extends (IC-11 1.1.0 or later).
+    reduction: AvailabilityRef
+    issued_at: UtcInstant
+    valid_from: UtcInstant
+    #: Exclusive; inside the reduction surface's window.
+    valid_until: UtcInstant
+
+    evidence_class: EvidenceClass
+    evidence: ModelledBasis | TrialledBasis | MeteredBasis = Field(discriminator="kind")
+
+    turn_up: TurnUpGrid | NoTurnUpCapability | Unknown = Field(discriminator="kind")
+
+    @classmethod
+    def __pydantic_init_subclass__(cls, **kwargs: object) -> None:
+        raise TypeError("ThermalTurnUpAvailability is final: a new shape is a new contract version")
+
+    @model_validator(mode="after")
+    def _consistent(self) -> ThermalTurnUpAvailability:
+        if self.valid_until <= self.valid_from:
+            raise ValueError("valid_until must be after valid_from")
+        basis = _BASIS_FOR[self.evidence_class]
+        if self.evidence.kind != basis:
+            raise ValueError(
+                f"evidence_class {self.evidence_class.value} needs evidence of kind "
+                f"{basis}, not {self.evidence.kind}"
+            )
+        if (self.record_class == "synthetic_fixture") != self.site_id.startswith("SYNTHETIC-"):
+            raise ValueError("site_id starts with SYNTHETIC- exactly when the record is synthetic")
+        if self.reduction.contract_version == "1.0.0":
+            raise ValueError("a turn-up surface extends an IC-11 1.1.0 or later reduction surface")
+        return self
+
+    def content_hash(self) -> str:
+        return content_hash(self)
+
+
+class TurnUpRef(ContractModel):
+    """A reference to an IC-11 turn-up surface by content hash."""
+
+    kind: Literal["thermal_turn_up_availability_ref"]
+    contract: Literal["IC-11"]
+    contract_version: Version1x
+    turn_up_hash: Sha256
+
+
+def turn_up_ref(obj: ThermalTurnUpAvailability) -> TurnUpRef:
+    return TurnUpRef(
+        kind="thermal_turn_up_availability_ref",
+        contract=CONTRACT_ID,
+        contract_version=obj.contract_version,
+        turn_up_hash=obj.content_hash(),
+    )
+
+
+class FlexInstructionRef(ContractModel):
+    """A reference to a reduction `FlexInstruction` by id and content hash."""
+
+    kind: Literal["flex_instruction_ref"]
+    instruction_id: _ID
+    instruction_hash: Sha256
+
+
+def flex_instruction_ref(obj: FlexInstruction) -> FlexInstructionRef:
+    return FlexInstructionRef(
+        kind="flex_instruction_ref",
+        instruction_id=obj.instruction_id,
+        instruction_hash=obj.content_hash(),
+    )
+
+
+@final
+class TurnUpInstruction(ContractModel):
+    """IC-11 v1.2.0: a request to ThermaFlex to **increase** cooling demand (pre-cool).
+
+    ``direction`` is stated, never implied. ``buys`` names the reduction the pre-cool is bought
+    for, or is not applicable (a turn-up for its own sake: a price trough, a DSR turn-up). Times
+    as `FlexInstruction`.
+    """
+
+    contract: Literal["IC-11"] = CONTRACT_ID
+    contract_version: Literal["1.2.0"] = "1.2.0"
+
+    instruction_id: _ID
+    site_id: NonEmptyStr
+    #: The reduction surface the turn-up surface extends.
+    availability: AvailabilityRef
+    #: The turn-up surface the issuer planned against.
+    turn_up: TurnUpRef
+    issued_at: UtcInstant
+    issuer_role: InstructionIssuer
+    issuer_id: NonEmptyStr
+    on_behalf_of: IssuerRole | NotApplicable
+    stream: _STREAM | NotApplicable
+    direction: Literal["increase"]
+    increase_kw: PosKw
+    start: UtcInstant
+    duration_min: Duration
+    ack_deadline: UtcInstant
+    buys: FlexInstructionRef | NotApplicable = Field(discriminator="kind")
+
+    @classmethod
+    def __pydantic_init_subclass__(cls, **kwargs: object) -> None:
+        raise TypeError("TurnUpInstruction is final: a new shape is a new contract version")
+
+    @model_validator(mode="after")
+    def _times(self) -> TurnUpInstruction:
+        if self.start.second or self.start.microsecond:
+            raise ValueError("start must fall on a whole minute")
+        if self.start < self.issued_at:
+            raise ValueError("start cannot precede issued_at")
+        if not (self.issued_at < self.ack_deadline <= self.start):
+            raise ValueError("ack_deadline must be after issued_at and no later than start")
+        return self
+
+    @property
+    def end(self) -> datetime:
+        return self.start + timedelta(minutes=self.duration_min)
 
     def content_hash(self) -> str:
         return content_hash(self)
@@ -964,7 +1308,15 @@ def query_at(surface: ThermalFlexAvailability, start: datetime, duration_min: in
 def _statuses_crossed(
     surface: ThermalFlexAvailability, start: datetime, end: datetime
 ) -> frozenset[AvailabilityStatus]:
-    """The kinds of every cell an event ``[start, end)`` touches, read on the GB clock.
+    """The kinds of every cell an event ``[start, end)`` touches, read on the GB clock."""
+    return frozenset(
+        AvailabilityStatus(surface.cells[i].availability.kind)
+        for i in _cells_crossed(surface, start, end)
+    )
+
+
+def _cells_crossed(surface: ThermalFlexAvailability, start: datetime, end: datetime) -> set[int]:
+    """Indices into ``surface.cells`` of every cell an event ``[start, end)`` touches.
 
     Steps from band edge to band edge. Where the clock changes inside a step (BST starts or
     ends) it walks that step minute by minute, so a band the change jumps into is never missed.
@@ -972,18 +1324,18 @@ def _statuses_crossed(
     hour, so a cell never changes inside a minute and the walk is exact.
     """
     tz = ZoneInfo(CLOCK)
-    seen: set[AvailabilityStatus] = set()
+    seen: set[int] = set()
     t = start
     while t < end:
         local = t.astimezone(tz)
         minute = local.hour * 60 + local.minute
         _, band, cell = _locate(surface, local.month, minute)
-        seen.add(AvailabilityStatus(cell.availability.kind))
+        seen.add(surface.cells.index(cell))
         step = max(1, min(band.end_minute - minute, (end - t) // timedelta(minutes=1)))
         if (t + timedelta(minutes=step)).astimezone(tz).utcoffset() != local.utcoffset():
             step = 1
         t += timedelta(minutes=step)
-    return frozenset(seen)
+    return seen
 
 
 class InstructionCheck(ContractModel):
@@ -1047,14 +1399,19 @@ class AckCheck(ContractModel):
     late: bool
 
 
-def verify_acknowledgement(instruction: FlexInstruction, ack: FlexAcknowledgement) -> AckCheck:
+def verify_acknowledgement(
+    instruction: FlexInstruction | TurnUpInstruction, ack: FlexAcknowledgement
+) -> AckCheck:
     """Check that ``ack`` answers ``instruction`` and return the kW it accepts.
 
     Refused (``ValueError``): another instruction's id or hash, an acknowledgement before the
     instruction was issued, or a partial acceptance that is not below the instructed kW. An
     acknowledgement after ``ack_deadline`` is valid and reported ``late``; what B2 does with a
-    late answer is B2's policy, not the contract's.
+    late answer is B2's policy, not the contract's. A `TurnUpInstruction` (1.2.0) is answered by
+    an acknowledgement labelled 1.2.0 only, and partial acceptance is below ``increase_kw``.
     """
+    if isinstance(instruction, TurnUpInstruction):
+        return _verify_turn_up_acknowledgement(instruction, ack)
     if ack.instruction_id != instruction.instruction_id:
         raise ValueError("the acknowledgement names another instruction_id")
     if ack.instruction_hash != instruction.content_hash():
@@ -1072,10 +1429,11 @@ def verify_acknowledgement(instruction: FlexInstruction, ack: FlexAcknowledgemen
     )
 
 
-def accepted_kw(instruction: FlexInstruction, ack: FlexAcknowledgement) -> int:
+def accepted_kw(instruction: FlexInstruction | TurnUpInstruction, ack: FlexAcknowledgement) -> int:
+    """The kW an acknowledgement accepts, in the instruction's own direction (`direction_of`)."""
     r = ack.response
     if isinstance(r, Accepted):
-        return instruction.reduction_kw
+        return _instructed_kw(instruction)
     if isinstance(r, PartiallyAccepted):
         return r.accepted_kw
     return 0
@@ -1084,3 +1442,278 @@ def accepted_kw(instruction: FlexInstruction, ack: FlexAcknowledgement) -> int:
 def kw_to_mw(kw: int) -> Fraction:
     """Exact MW for a kW integer (the contract never stores a float MW)."""
     return Fraction(kw, 1000)
+
+
+# --------------------------------------------------------------------------------------------
+# 1.2.0 consumer helpers: demand increase (WP-THERM-12)
+# --------------------------------------------------------------------------------------------
+
+
+def direction_of(
+    instruction: FlexInstruction | TurnUpInstruction,
+) -> Literal["reduction", "increase"]:
+    """The direction an instruction asks for: a `FlexInstruction` is always a reduction."""
+    return instruction.direction if isinstance(instruction, TurnUpInstruction) else "reduction"
+
+
+def _instructed_kw(instruction: FlexInstruction | TurnUpInstruction) -> int:
+    if isinstance(instruction, TurnUpInstruction):
+        return instruction.increase_kw
+    return instruction.reduction_kw
+
+
+def _verify_turn_up_acknowledgement(
+    instruction: TurnUpInstruction, ack: FlexAcknowledgement
+) -> AckCheck:
+    if ack.contract_version != "1.2.0":
+        raise ValueError(
+            f"an acknowledgement labelled {ack.contract_version} cannot answer a turn-up "
+            "instruction (IC-11 1.2.0)"
+        )
+    if ack.instruction_id != instruction.instruction_id:
+        raise ValueError("the acknowledgement names another instruction_id")
+    if ack.instruction_hash != instruction.content_hash():
+        raise ValueError("the acknowledgement's instruction_hash does not match the instruction")
+    if ack.acknowledged_at < instruction.issued_at:
+        raise ValueError("an acknowledgement cannot precede the instruction it answers")
+    r = ack.response
+    if isinstance(r, PartiallyAccepted) and r.accepted_kw >= instruction.increase_kw:
+        raise ValueError("a partial acceptance must accept less than the instructed increase")
+    return AckCheck(
+        accepted_kw=accepted_kw(instruction, ack),
+        late=ack.acknowledged_at > instruction.ack_deadline,
+    )
+
+
+def bind_turn_up(surface: ThermalFlexAvailability, turn_up: ThermalTurnUpAvailability) -> None:
+    """Check that ``turn_up`` extends ``surface`` (``ValueError`` if not): the reduction hash, the
+    site, the record class, a validity window inside the surface's, the surface's (season, band)
+    cells in its order, and no increase above the cooling electrical capacity when known."""
+    if turn_up.reduction.availability_hash != surface.content_hash():
+        raise ValueError("the turn-up surface names another reduction surface")
+    if turn_up.site_id != surface.site_id or turn_up.record_class != surface.record_class:
+        raise ValueError("the turn-up surface names another site or record class")
+    if not (
+        surface.valid_from <= turn_up.valid_from and turn_up.valid_until <= surface.valid_until
+    ):
+        raise ValueError("the turn-up validity window must lie inside the surface's")
+    grid = turn_up.turn_up
+    if not isinstance(grid, TurnUpGrid):
+        return
+    expected = [(c.season_id, c.band_id) for c in surface.cells]
+    if [(c.season_id, c.band_id) for c in grid.cells] != expected:
+        raise ValueError("turn-up cells must be the surface's (season, band) cells, in its order")
+    cap = surface.cooling_electrical_capacity_kw
+    if isinstance(cap, int):
+        for c in grid.cells:
+            a = c.availability
+            if isinstance(a, TurnUp) and a.curve[0].increase_kw > cap:
+                raise ValueError(
+                    f"cell ({c.season_id}, {c.band_id}): increase exceeds "
+                    "cooling_electrical_capacity_kw"
+                )
+
+
+class TurnUpAnswer(ContractModel):
+    """What a turn-up surface says for one event start and duration. The five statuses stay
+    distinct: zero turn-up answers ``0``; the others that hold no number say why."""
+
+    status: TurnUpStatus
+    season_id: _ID
+    band_id: _ID
+    deliverable_kw: Kw | NotApplicable | Unknown
+    payback: Payback | NotApplicable
+
+
+def deliverable_turn_up_kw(turn_up: TurnUp, duration_min: int) -> tuple[int, Payback | None]:
+    """kW addable for ``duration_min`` minutes, with the payback of the point that supplies it
+    (the first point at least as long); ``(0, None)`` beyond the longest point."""
+    if duration_min < 1:
+        raise ValueError("duration_min must be at least 1")
+    for p in turn_up.curve:
+        if p.duration_min >= duration_min:
+            return p.increase_kw, p.payback
+    return 0, None
+
+
+def query_turn_up(
+    surface: ThermalFlexAvailability,
+    turn_up: ThermalTurnUpAvailability,
+    month: int,
+    minute_of_day: int,
+    duration_min: int,
+) -> TurnUpAnswer:
+    """Look up an increase starting at a local ``month`` and ``minute_of_day`` on `CLOCK`."""
+    season, band, cell = _locate(surface, month, minute_of_day)
+
+    def answer(
+        status: TurnUpStatus, kw: int | NotApplicable | Unknown, payback: Payback | NotApplicable
+    ) -> TurnUpAnswer:
+        return TurnUpAnswer(
+            status=status,
+            season_id=season.season_id,
+            band_id=band.band_id,
+            deliverable_kw=kw,
+            payback=payback,
+        )
+
+    grid = turn_up.turn_up
+    if isinstance(grid, NoTurnUpCapability):
+        why = not_applicable(f"no turn-up capability ({grid.reason_code.value}): {grid.detail}")
+        return answer(TurnUpStatus.NO_TURN_UP_CAPABILITY, why, why)
+    if isinstance(grid, Unknown):
+        return answer(
+            TurnUpStatus.UNKNOWN, grid, not_applicable("unknown: turn-up has not been assessed")
+        )
+    a = grid.cells[surface.cells.index(cell)].availability
+    if isinstance(a, TurnUp):
+        kw, payback = deliverable_turn_up_kw(a, duration_min)
+        if payback is None:
+            held = not_applicable(f"no turn-up point reaches {duration_min} min; nothing is held")
+            return answer(TurnUpStatus.TURN_UP, kw, held)
+        return answer(TurnUpStatus.TURN_UP, kw, payback)
+    if isinstance(a, ZeroTurnUp):
+        return answer(
+            TurnUpStatus.ZERO_TURN_UP, 0, not_applicable("zero turn-up: nothing to pay back")
+        )
+    if isinstance(a, Unavailable):
+        why = not_applicable(f"unavailable ({a.reason_code.value}): {a.detail}")
+        return answer(TurnUpStatus.UNAVAILABLE, why, not_applicable("unavailable: none offered"))
+    return answer(
+        TurnUpStatus.UNKNOWN, a, not_applicable("unknown: the cell has not been assessed")
+    )
+
+
+def query_turn_up_at(
+    surface: ThermalFlexAvailability,
+    turn_up: ThermalTurnUpAvailability,
+    start: datetime,
+    duration_min: int,
+) -> TurnUpAnswer:
+    """Look up an increase starting at an aware instant, read on the GB clock (`CLOCK`)."""
+    if start.tzinfo is None or start.utcoffset() is None:
+        raise ValueError("start must be timezone-aware")
+    local = start.astimezone(ZoneInfo(CLOCK))
+    return query_turn_up(
+        surface, turn_up, local.month, local.hour * 60 + local.minute, duration_min
+    )
+
+
+class TurnUpCheck(ContractModel):
+    """`InstructionCheck` for an increase (1.2.0): the same ``ok`` and ``reasons``, and
+    ``answer`` the start cell's `TurnUpAnswer`. A type of its own, so a reduction reader's
+    ``answer`` stays a `FlexAnswer` exactly as at 1.1.0 (D245)."""
+
+    ok: bool
+    reasons: tuple[ResponseReason, ...]
+    answer: TurnUpAnswer | NotApplicable
+
+
+def check_turn_up_instruction(
+    surface: ThermalFlexAvailability,
+    turn_up: ThermalTurnUpAvailability,
+    instruction: TurnUpInstruction,
+) -> TurnUpCheck:
+    """Check an increase against its surfaces using the contract alone (layer 1 of
+    D242; the plant's live admission is layer 2). The same rules as
+    `check_instruction`, read on the turn-up cells:
+
+    - ``wrong_site_or_surface``: another site, reduction surface or turn-up surface by hash, or a
+      turn-up surface that does not extend the reduction surface (`bind_turn_up`);
+    - ``direction_not_offered``: the turn-up surface declares `NoTurnUpCapability`;
+    - ``availability_unknown``: turn-up not assessed, or the event touches an unknown cell;
+    - ``outside_validity_window``, ``insufficient_notice`` (the grid's response terms),
+      ``exceeds_declared_availability`` (above the start cell's turn-up curve), and
+      ``availability_unavailable`` (the event touches an unavailable cell).
+    """
+    wrong = TurnUpCheck(
+        ok=False,
+        reasons=(ResponseReason.WRONG_SITE_OR_SURFACE,),
+        answer=not_applicable("the instruction names another site or surface"),
+    )
+    if (
+        instruction.site_id != surface.site_id
+        or instruction.availability.availability_hash != surface.content_hash()
+        or instruction.turn_up.turn_up_hash != turn_up.content_hash()
+    ):
+        return wrong
+    try:
+        bind_turn_up(surface, turn_up)
+    except ValueError:
+        return wrong
+    answer = query_turn_up_at(surface, turn_up, instruction.start, instruction.duration_min)
+    grid = turn_up.turn_up
+    if isinstance(grid, NoTurnUpCapability):
+        return TurnUpCheck(ok=False, reasons=(ResponseReason.DIRECTION_NOT_OFFERED,), answer=answer)
+    reasons: set[ResponseReason] = set()
+    if not (turn_up.valid_from <= instruction.start and instruction.end <= turn_up.valid_until):
+        reasons.add(ResponseReason.OUTSIDE_VALIDITY_WINDOW)
+    if isinstance(grid, Unknown):
+        reasons.add(ResponseReason.AVAILABILITY_UNKNOWN)
+        return TurnUpCheck(ok=False, reasons=tuple(sorted(reasons)), answer=answer)
+    if isinstance(grid.response, ResponseTerms):
+        lead = instruction.start - instruction.issued_at
+        if lead < timedelta(minutes=grid.response.min_notice_min):
+            reasons.add(ResponseReason.INSUFFICIENT_NOTICE)
+    if isinstance(answer.deliverable_kw, int) and instruction.increase_kw > answer.deliverable_kw:
+        reasons.add(ResponseReason.EXCEEDS_DECLARED_AVAILABILITY)
+    kinds = {
+        grid.cells[i].availability.kind
+        for i in _cells_crossed(surface, instruction.start, instruction.end)
+    }
+    if "unavailable" in kinds:
+        reasons.add(ResponseReason.AVAILABILITY_UNAVAILABLE)
+    if "unknown" in kinds:
+        reasons.add(ResponseReason.AVAILABILITY_UNKNOWN)
+    return TurnUpCheck(ok=not reasons, reasons=tuple(sorted(reasons)), answer=answer)
+
+
+class PairCheck(ContractModel):
+    """A pre-cool and the reduction it buys. ``chained`` is true when the reduction starts
+    exactly as the pre-cool ends: only then does `chained_rebound` apply. A reduction that starts
+    later but inside the pre-cool's ``payback.recovery_min`` is the plant's to refuse
+    (``rebound_recovery_in_progress``)."""
+
+    chained: bool
+    gap_min: Minutes
+
+
+def check_pair(pre_cool: TurnUpInstruction, reduction: FlexInstruction) -> PairCheck:
+    """Check that ``pre_cool.buys`` names ``reduction`` (``ValueError`` if not): its id and hash,
+    the same site and reduction surface, and a reduction that starts no earlier than the pre-cool
+    ends."""
+    buys = pre_cool.buys
+    if not isinstance(buys, FlexInstructionRef):
+        raise ValueError("the pre-cool buys no reduction")
+    if buys.instruction_id != reduction.instruction_id:
+        raise ValueError("the pre-cool buys another instruction_id")
+    if buys.instruction_hash != reduction.content_hash():
+        raise ValueError("the pre-cool's instruction_hash does not match the reduction")
+    if pre_cool.site_id != reduction.site_id:
+        raise ValueError("the pre-cool and the reduction name different sites")
+    if pre_cool.availability.availability_hash != reduction.availability.availability_hash:
+        raise ValueError("the pre-cool and the reduction plan against different surfaces")
+    if reduction.start < pre_cool.end:
+        raise ValueError("the reduction starts before the pre-cool ends")
+    gap = (reduction.start - pre_cool.end) // timedelta(minutes=1)
+    return PairCheck(chained=gap == 0, gap_min=gap)
+
+
+def chained_rebound(rebound: Rebound, payback: Payback) -> Rebound:
+    """The rebound bound of a reduction that starts exactly as a pre-cool ends (D241):
+    the stored cold offsets the stored heat, so the energy falls by at least the pre-cool's firm
+    ``min_energy_kwh``; the peak and recovery time do not grow."""
+    return Rebound(
+        energy_kwh=max(0, rebound.energy_kwh - payback.min_energy_kwh),
+        peak_kw=rebound.peak_kw,
+        recovery_min=rebound.recovery_min,
+    )
+
+
+def net_energy_kwh(point: TurnUpPoint) -> tuple[Fraction, Fraction]:
+    """The firm bracket ``(low, high)`` of the net electricity a turn-up point adds over its hold
+    and payback: ``increase_kw x duration / 60`` less the payback's ``energy_kwh`` (low) or
+    ``min_energy_kwh`` (high). Exact. Adequacy and joint dispatch read a pre-cool's energy cost
+    from here, never from a typical value."""
+    held = Fraction(point.increase_kw * point.duration_min, 60)
+    return held - point.payback.energy_kwh, held - point.payback.min_energy_kwh

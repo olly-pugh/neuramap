@@ -4,6 +4,223 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
 
 ---
 
+### D246 — Where the 1.2.0 tag sits, and what 1.2.0 leaves for the next IC-11 minor
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-THERM-12). Executed for Olly.
+  It is not the owner's own words. Placeholder number, renumbered at merge.
+- **Context.** The WIP said the integrator would tag 1.2.0 at merge. WP-THERM-05 (D205) named two
+  asks for "WP-THERM-12 / the next IC-11 version": a late-receipt reason and a revocation message.
+- **Decision.**
+  - (a) **Tag on the completing commit.** `contracts/ic11-thermal-flex/v1.2.0` is annotated and sits
+    on the commit that completes WP-THERM-12 on `neura/wp-therm12`, as IC-3, IC-5, IC-9 and IC-14 did
+    for their WPs, so the version Karim sees on the branch is the version the tag names.
+  - (b) **Both THERM-05 asks go to IC-11 1.3.0, with WP-THERM-07** (the event record on the wire).
+    A late-receipt reason only means something once `DcController.receive` emits it, and THERM-05's
+    controller stays exactly as released in this merge (it refuses late receipt as
+    `insufficient_notice`, tested). A revocation needs the event record to say what was released and
+    when, which is WP-THERM-07's message. Adding either now would be contract surface nothing emits.
+- **Reason.** One version, one tag, one meaning; no reason code ships without a producer and a test.
+- **Alternatives considered.** Adding `received_after_deadline` and a `FlexRevocation` payload to
+  1.2.0 (more surface in one release, but untested by any producer, and the controller would have to
+  change); leaving the tag to the integrator (the branch would carry an untagged version).
+- **Consequences.** The 1.2.0 reduction schemas still differ from 1.1.0 only in the version literal
+  and `direction_not_offered` (tested). The two asks are listed in the handoff entry.
+
+### D245 — Reconciling WP-THERM-12 with the merged WP-THERM-05 controller
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-THERM-12). Executed for Olly.
+  It is not the owner's own words. Placeholder number, renumbered at merge.
+- **Context.** WP-THERM-12 was built beside WP-THERM-05, which has since merged into `neura/gridq`
+  with `DcController` (reduction admission, D207), the safety filter (D206) and a two-minute
+  telemetry staleness rule. Three seams met.
+- **Decision.**
+  - (a) **`InstructionCheck.answer` keeps its 1.1.0 type** (`FlexAnswer | NotApplicable`): the
+    controller reads `answer.rebound`. The increase check gets its own `TurnUpCheck` (answer
+    `TurnUpAnswer | NotApplicable`), returned by `check_turn_up_instruction` and `admit`. Neither is
+    a wire payload, so no schema moves.
+  - (a2) **`PRECEDENCE` is not edited.** It still lists every reason a reduction can carry; the one
+    THERM-05 test that required it to list every `ResponseReason` now requires every reason except
+    `direction_not_offered`, which only a turn-up can carry.
+  - (b) **One staleness rule for both directions.** `admission.admit` uses the controller's
+    `STALE_AFTER` (two minutes) instead of its own five-minute constant.
+  - (c) **Admission of a pre-cool stays a pure function** (`gridq.thermal.admission`), the same shape
+    as the controller's receipt (contract reasons, then live reasons, from the measured state).
+    `DcController` still executes reductions only; executing an accepted pre-cool through the safety
+    filter (whose safe set already bounds the cold side, `-under`) is the follow-up that joins them.
+  - (d) **Acceptance (4) on the inlet itself.** On the SYNTHETIC base plant the loop band binds before
+    the inlet, so a further test reads the same certificate with a raised binding floor (21.45 °C,
+    a stricter SLA floor) and a widened loop band, leaving the inlet guard as the only one that can
+    bind; refusals and admissions match the prediction, and the oracle confirms both directions. The
+    inlet and staleness guards get mutants.
+  - (e) `turn_up._sweep_up` stays separate from `certificate._sweep` (D244 (d) 2):
+    WP-TWIN-01's tripwire on the certificate's update lines would fire on a fold, and folding both
+    onto `gridq.thermal.nodes` is WP-TWIN-01's named follow-up.
+- **Reason.** THERM-05's controller and its released behaviour stay exactly as merged, while the two
+  directions share the rules a dispatcher sees.
+- **Alternatives considered.** Widening `InstructionCheck.answer` and narrowing in the controller (an
+  edit to THERM-05 code for a typing artefact); wiring turn-up into `DcController` now (a second
+  controller change this WP does not need for its acceptance, and one that THERM-05's golden
+  trajectories would have to re-pin).
+- **Consequences.** `tests/thermal/test_thermal_turn_up.py::test_a_pre_cool_that_would_take_the_inlet_below_the_binding_floor_is_refused`;
+  two new mutants in `tests/thermal/test_thermal_turn_up_mutations.py`; mypy clean on the controller.
+
+### D244 — Reconciliation of the four WP-THERM-12 rulings, and the deviations from them
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-THERM-12). Executed for Olly.
+  It is not the owner's own words.
+- **Context.** D240 to D243 were asked one question each, in parallel, and overlap in three
+  places: what the payback energy bounds, whether 1.2.0 adds a reason code, and how the grid tells
+  "no turn-up" from "not assessed".
+- **Decision.**
+  - (a) **The payback is a bracket.** Ruling 2 made `energy_kwh` a firm floor; ruling 4 made it a
+    ceiling and added a floor beside it. `Payback` carries both: `energy_kwh` (ceiling, rounded up,
+    `ceil(max_slope x e_max / 3600)`) and `min_energy_kwh` (floor, rounded down,
+    `floor(min_slope x e_min / 3600)`, with `e_min` the least surplus at `x_hi`). The validators are
+    the reduction rebound's (`energy x 60 <= peak x recovery + 59`) plus `min_energy_kwh <= energy_kwh`.
+    The chained clause subtracts the **floor** (`chained_rebound`), and `net_energy_kwh` gives the
+    exact net-energy bracket `[kW x D / 60 - energy_kwh, kW x D / 60 - min_energy_kwh]`.
+  - (b) **One new reason code.** Ruling 1 said none; ruling 3 added `DIRECTION_NOT_OFFERED`. It is
+    adopted, with a down-level rule: only an acknowledgement labelled 1.2.0 may carry it.
+  - (c) **The grid rule.** A `TurnUpGrid` has at least one cell that is not `unknown` (else the
+    surface-level `Unknown` is the form) and at least one `turn_up` or `unknown` cell (else
+    `NoTurnUpCapability` is the form). So each state has one encoding.
+  - (d) **Deviations, each deliberate.**
+    1. `stage_up` (ruling 4 (2)) is not built; only `load_up`. The base fixture never reaches a staging
+       edge and no SYNTHETIC `standby = 0` variant exists yet. A slot that would need it is declared
+       no turn-up, which is conservative.
+    2. `turn_up.py` has its own `_sweep_up` rather than parametrising `certificate._sweep` (ruling 4 (4)),
+       so `certificate.py` is not edited while WP-THERM-05 works in `gridq/thermal` in parallel.
+    3. Turn-up cells sit on the reduction surface's band grid. A change of turn-up kind is not a new
+       band edge (ruling 4 (5)), because that would move the reduction surface's output and hash.
+    4. A 1.1.0 `FlexInstruction` is not made to refuse a 1.2.0 surface reference (ruling 1): 1.1.0
+       already admitted any `Version1x` there, so the rule would change 1.1.0's meaning.
+    5. Live admission tries both ends of the baseline-inlet interval and takes the worse per node,
+       rather than `inlet_lo` only (ruling 3), since the free decay can push either way. The rate
+       check is different: it uses the departure the measurement proves (from the nearest end of the
+       baseline band, none inside it) plus the forced rate. Taking the worst end there would read a
+       hall resting at the top of its band as a 2 K disturbance and refuse every on-curve pre-cool at
+       rest, and the certificate likewise bounds only what an event adds to the baseline's own rate.
+       The oracle confirms it: admitted pre-cools from cold states keep within the rate limit.
+    6. The payback peak uses the controller's largest possible return,
+       `min(x_hi - n_on(x_lo) r q, u_cap_up)`, rather than the guaranteed one, so `peak_kw` is a true
+       upper bound on every path.
+- **Reason.** Each rule removes a place where two rulings gave two answers, and the bracket is
+  strictly more information than either ruling alone.
+- **Alternatives considered.** Taking ruling 2's floor alone (no bound on the dip settlement sees);
+  taking ruling 4's ceiling alone (no firm statement of what the pre-cool buys).
+- **Consequences.** Firmness of the bracket is tested on every turn-up point against the independent
+  oracle (`tests/thermal/test_thermal_turn_up.py`). The deviations are visible in the
+  `gridq.thermal.turn_up` docstring.
+
+### D243 — Certifying turn-up: the mirror of D169 on the two-node plant
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-THERM-12). Executed for Olly.
+  It is not the owner's own words.
+- **Context.** Acceptance 5 needs the turn-up fixtures to come from the WP-THERM-03 plant model, and
+  acceptance 3 needs each declared kW to be firm in D169's sense.
+- **Decision.** `gridq.thermal.turn_up` certifies turn-up as the exact mirror of the reduction
+  certificate. The two-node plant is linear, so in magnitudes (stored cold `e >= 0`, imbalance
+  `d = a - w >= 0`) a turn-up obeys the reduction's equations.
+  - **Up-delta** `2K / (S + sqrt(S^2 + 4 b4 K))`, and the dominating surplus is its maximum over the
+    temperature corners at `x_lo`.
+  - **Checks per event minute,** in kill order: capacity (running capacity less baseline at `x_hi`, the
+    minimum over corners), rate (`G_dom <= f_rate`), loop band (`(e + C_a d) / C` within
+    `setpoint - loop_min - SETTLE_MARGIN_K`), hall (`e / C` within `inlet_lo - hall_floor -
+    SETTLE_MARGIN_K`, the floor including the maximum-RH floor at the highest dew point), and payback
+    (the stored cold must be returnable within the horizon).
+  - **Return cap** `u_cap_up = min(f_rate, over_allow x UA x C^2 / C_a^2)`, because returning cold
+    overshoots the loop above setpoint.
+  - **No turn-up versus unknown.** Unknown keeps exactly the reduction's preconditions, so the two
+    directions are unknown together. A surface where no 1 kW, 15 min turn-up is firm in any cell is
+    `NoTurnUpCapability` with a `NoTurnUpReason`. The SYNTHETIC tight variant (every chiller running,
+    1 kWth spare) lands there for `no_spare_capacity`, and the oracle confirms 1 kW is not held.
+- **Reason.** One method for both directions, with no new solver, and the reduction path untouched.
+- **Alternatives considered.** A separate optimisation per point (no closed-form firmness argument);
+  `load_up` plus silent own-staging starts (ignores `min_off`).
+- **Consequences.** The method has no standing loss: the payback is evidence class modelled, and no loss
+  coefficient is invented. A real coefficient needs plant data (a person-only ask).
+
+### D242 — Refusing a pre-cool that would leave the binding band: two layers
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-THERM-12). Executed for Olly.
+  It is not the owner's own words.
+- **Context.** Acceptance 4: a pre-cool that would take the measured point outside the binding band is
+  refused. The contract is a leaf package and cannot import the plant model.
+- **Decision.**
+  - **Layer 1, the contract (static).** `check_turn_up_instruction` mirrors `check_instruction`: kW
+    from the start cell's turn-up curve (`EXCEEDS_DECLARED_AVAILABILITY` above it), validity, notice,
+    and unavailable or unknown read over the whole event. A turn-up sent to a surface with no turn-up
+    capability is refused with the new `DIRECTION_NOT_OFFERED`; a surface-level unknown with
+    `AVAILABILITY_UNKNOWN`. Because the curve is certified from rest, "exceeds declared" and "would
+    leave the band" are the same fact here.
+  - **Layer 2, the receiving controller (live).** `gridq.thermal.admission.admit` takes the measured
+    state (IT inlet and loop, in tenths of a degree). It refuses `TELEMETRY_LOSS` when the state is
+    unknown or older than `STALE_MIN = 5` minutes, `REBOUND_RECOVERY_IN_PROGRESS` inside a running
+    recovery, and otherwise predicts by superposition (the certificate's forced response plus the free
+    decay of the measured state) and refuses `IT_SAFETY_LIMIT` if the loop, the hall
+    (`a >= min(a0, min w)`) or the rate would leave its limit.
+- **Reason.** Layer 1 alone is blind to a hall already cold from an earlier event, which is what the
+  word "measured" in acceptance 4 is about. Layer 2 turns the design-time certificate into a runtime
+  test with no new solver, and gives `IT_SAFETY_LIMIT`, `TELEMETRY_LOSS` and
+  `REBOUND_RECOVERY_IN_PROGRESS` their first producer.
+- **Alternatives considered.** The static check alone; plant prediction inside the contract; folding
+  the prior state into the start box (already rejected by D169).
+- **Consequences.** At rest with fresh telemetry, admission and the contract check agree on every
+  sampled instruction (tested). From cold measured states, every admitted pre-cool stays inside the
+  band in the oracle, and refusals are non-vacuous (tested).
+
+### D241 — The energy relation between a pre-cool and the reduction it buys
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-THERM-12). Executed for Olly.
+  It is not the owner's own words.
+- **Context.** The WP must state "the energy relation between a pre-cool and the reduction it buys",
+  firm, for WP-DISP-03 and the adequacy simulator.
+- **Decision.** Each turn-up point carries a `Payback` that mirrors `Rebound` (bracket: D244),
+  plus one chaining clause. A reduction that starts exactly as its pre-cool ends is firm as declared
+  by the reduction surface, and its rebound energy is at most
+  `max(0, rebound.energy_kwh - payback.min_energy_kwh)`, with peak and recovery unchanged
+  (`chained_rebound`). A `TurnUpInstruction` names the reduction it buys by id and content hash
+  (`buys`), and `check_pair` binds the two and reports whether they are chained.
+- **Reason.** The plant is linear and its baseline does not depend on the thermal state, so the state
+  after a pre-cool and a reduction is the pre-cool response (at or below zero) plus the reduction
+  response from rest: upper limits hold as certified, and lower limits are bounded by the turn-up
+  certificate. What the pre-cool firmly buys is rebound relief.
+- **Alternatives considered.** A conditional reduction curve after a pre-cool (quadratic in size, and
+  its from-rest content already follows by superposition); a thermal-kWh credit (exposes plant
+  internals and cannot be checked by a consumer); nothing (misses the WP's deliverable).
+- **Consequences.** The chaining clause rests on linearity and a state-independent baseline; an
+  external producer must certify it as an obligation. The model has no standing loss, so the clause
+  is modelled only. Consumers read the net energy cost from `net_energy_kwh`, never a typical value.
+
+### D240 — IC-11 1.2.0: turn-up as companion payloads, direction carried by type
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-THERM-12). Executed for Olly.
+  It is not the owner's own words.
+- **Context.** IC-11 is frozen at 1.1.0. Its canonical hash dumps every field and no field accepts
+  `None`, so a new optional field on an existing model would change the canonical form.
+- **Decision.** Two new payloads that exist only at 1.2.0: `ThermalTurnUpAvailability`, which names
+  its reduction surface by content hash and copies nothing (seasons, bands, clock and binding band
+  exist once), and `TurnUpInstruction` with `direction: "increase"`. The three reduction payloads
+  gain only `"1.2.0"` in their version literal. Turn-up is `TurnUpGrid` (cells `turn_up`,
+  `zero_turn_up`, `unavailable`, `unknown`), `NoTurnUpCapability` (a finding, distinct from unknown)
+  or `Unknown`. **A declared turn-up kW is firm in the same sense as a reduction kW:** it can be added
+  for its duration at any start inside the cell, within the binding band. `bind_turn_up` checks the
+  companion against its surface (hash, site, record class, validity, cell order, cooling capacity).
+- **Reason.** Old schemas and golden hashes are safe by construction, and nothing can diverge between
+  the two payloads.
+- **Alternatives considered.** Optional fields on the existing models (changes the canonical form and
+  would put an increase into `reduction_kw` embeds); a second full surface (the same reduction claims
+  under two hashes).
+- **Consequences.** The six 1.0.0 and 1.1.0 schemas are archived and pinned, and every older fixture
+  keeps its golden hash (tested). Tag `contracts/ic11-thermal-flex/v1.2.0` at merge.
+
 ### D239 — On NeuraMap the ledger is IC-12 3.3.0, composed over WP-SIZE-02's 3.2.0
 
 - **Date:** 2026-11-30

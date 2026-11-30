@@ -1,0 +1,38 @@
+{
+ "contract": "IC-11",
+ "contract_version": "1.2.0",
+ "instruction_id": "SYNTHETIC-IC11-V120-TURN-UP-TIGHT-0001",
+ "site_id": "SYNTHETIC-THERM03-ALPHA",
+ "availability": {
+  "kind": "thermal_flex_availability_ref",
+  "contract": "IC-11",
+  "contract_version": "1.2.0",
+  "availability_hash": "sha256:c31edd3382ddee5105eecfedfab4f040ee0c5d81cc44dbc935eedcff3e9618ff"
+ },
+ "issued_at": "2027-01-12T13:00:00Z",
+ "issuer_role": "neura_dispatch",
+ "issuer_id": "SYNTHETIC-b2-dispatch",
+ "on_behalf_of": {
+  "kind": "not_applicable",
+  "reason": "synthetic: the site's own cost"
+ },
+ "stream": {
+  "kind": "not_applicable",
+  "reason": "synthetic: no revenue stream"
+ },
+ "ack_deadline": "2027-01-12T13:30:00Z",
+ "turn_up": {
+  "kind": "thermal_turn_up_availability_ref",
+  "contract": "IC-11",
+  "contract_version": "1.2.0",
+  "turn_up_hash": "sha256:0378ff121deac9e674d0e2ef0a8579aaf631c0240e65d75adb9e6704a5d1f8bd"
+ },
+ "direction": "increase",
+ "increase_kw": 5,
+ "start": "2027-01-12T14:00:00Z",
+ "duration_min": 30,
+ "buys": {
+  "kind": "not_applicable",
+  "reason": "synthetic: a turn-up for a price trough"
+ }
+}

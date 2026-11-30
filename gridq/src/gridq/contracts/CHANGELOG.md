@@ -17,6 +17,48 @@ In NeuraMap the IC-12 `v3.3.0` tag is annotated and sits on the commit that port
 The IC-14 `v1.0.0` tag is annotated and sits on the commit that completes WP-TEL-01 on branch
 `roadmap/wp-tel01-ic14`, not on the merge. With IC-12's `v2.0.0`, `v2.1.0`, `v3.0.0`, `v3.1.0` and
 `v3.2.0`, twenty-one contract tags exist in all in NeuraEnergy/uk; `v3.3.0` is the twenty-second.
+The IC-11 `v1.2.0` tag is annotated and sits on the commit that completes WP-THERM-12 on branch
+`neura/wp-therm12`, not on a merge: the twenty-third.
+
+## 2026-11-30: IC-11 thermal flex 1.2.0, demand increase (WP-THERM-12, Olly)
+
+A minor of IC-11 (roadmap NEW-IC-11-TURNUP, B2-04). No other contract changed. The six 1.0.0 and
+1.1.0 IC-11 schema files are archived byte for byte (`__main__.ARCHIVED`), and every 1.0.0 and
+1.1.0 fixture keeps its golden hash under 1.2.0 code. Tag `contracts/ic11-thermal-flex/v1.2.0`,
+annotated, on the commit that completes WP-THERM-12 on branch `neura/wp-therm12`.
+
+- **Five live schemas**, each `.v1.2.0.schema.json`: the three reduction payloads re-rendered
+  (`ic11_thermal_flex_availability`, `ic11_flex_instruction`, `ic11_flex_acknowledgement`; they
+  differ from 1.1.0 only in the version literal and the new reason code), and two new payloads.
+- **`ThermalTurnUpAvailability`** (`ic11_thermal_turn_up_availability`), a companion of a 1.1.0 or
+  later reduction surface, bound to it by content hash (`AvailabilityRef`) rather than added as a
+  field, so no reduction payload changes shape or hash (D240). Its `turn_up` is a
+  `TurnUpGrid` of one cell per (season, band) of the reduction surface, in its order, or
+  `NoTurnUpCapability` with a `NoTurnUpReason`, or `Unknown`. A cell is `turn_up` (a frontier
+  curve of `TurnUpPoint`s), `zero_turn_up` (assessed, 0 kW, with a reason), `unavailable` or
+  `unknown`. No turn-up capability is a statement, distinct from unknown, and a grid cannot stand in
+  for it: a grid needs a `turn_up` or `unknown` cell and is never all unknown.
+- **A declared turn-up kW is firm in the same sense as a reduction kW** (D240):
+  `increase_kw` can be added for `duration_min` at any start inside the cell, within the binding
+  band. Each point carries a **`Payback`** bracket (D241, D244): after release demand is
+  never above baseline, at most `peak_kw` below it, and in total between `min_energy_kwh` (a floor,
+  rounded down) and `energy_kwh` (a ceiling, rounded up) below it, back on baseline within
+  `recovery_min`.
+- **`TurnUpInstruction`** (`ic11_turn_up_instruction`): the reduction instruction's fields plus
+  `turn_up` (a `TurnUpRef`), `direction: "increase"`, `increase_kw` and `buys`, the reduction
+  instruction a pre-cool is bought for (a `FlexInstructionRef`) or not applicable.
+- **`ResponseReason.DIRECTION_NOT_OFFERED`** (D242). An acknowledgement that carries it
+  must be labelled 1.2.0 (down-level rule), and a turn-up is acknowledged only at 1.2.0.
+- **Readers:** `bind_turn_up`, `query_turn_up`, `query_turn_up_at`, `deliverable_turn_up_kw`,
+  `check_turn_up_instruction` (the same codes and whole-event rule as `check_instruction`; it
+  returns a `TurnUpCheck`, so `InstructionCheck` keeps its 1.1.0 answer type, D245),
+  `direction_of`, `turn_up_ref`, `flex_instruction_ref`, and for a chained pre-cool and reduction
+  `check_pair`, `chained_rebound` and `net_energy_kwh` (D241).
+  `verify_acknowledgement` and `accepted_kw` accept either instruction; the reduction path is
+  unchanged.
+- **Conformance:** `tests/contracts/test_ic11_v120.py` (nine fixtures in `fixtures/ic11_v120/`,
+  produced by the WP-THERM-03 plant model and labelled SYNTHETIC, their golden hashes in
+  `GOLDEN_HASHES_IC11_V120`, and nine mutation checks).
 
 ## 2026-11-30: IC-12 chassis 3.3.0, an additive minor of 3.2.0 (WP-UW-05, Olly; D231, D239; branch `neura/wp-uw05`)
 

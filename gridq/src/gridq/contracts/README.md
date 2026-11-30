@@ -3,7 +3,7 @@
 Cross-workstream seams from spec §10A, frozen as versioned pydantic models with committed JSON
 Schemas and conformance tests (`tests/contracts/`). Roadmap: WP-BO-01 (IC-4), WP-CONN-01 (IC-1), WP-CONN-03
 (IC-2), WP-PLAT-05 (NEW-IC-13), WP-THERM-02 (NEW-IC-11), WP-BO-06 (IC-4 1.1.0, and IC-1, IC-2 and
-IC-11 to 1.1.0 with it), WP-GRC-09 (IC-4 1.2.0 and NEW-IC-15), WP-SIZE-07 (IC-3), WP-EDGE-01 (IC-5), WP-SITE-07 (IC-9), WP-TEL-01 (NEW-IC-14).
+IC-11 to 1.1.0 with it), WP-GRC-09 (IC-4 1.2.0 and NEW-IC-15), WP-SIZE-07 (IC-3), WP-EDGE-01 (IC-5), WP-SITE-07 (IC-9), WP-TEL-01 (NEW-IC-14), WP-THERM-12 (IC-11 1.2.0, NEW-IC-11-TURNUP).
 
 | Contract | Module | Version | JSON Schema | Git tag |
 |---|---|---|---|---|
@@ -11,7 +11,7 @@ IC-11 to 1.1.0 with it), WP-GRC-09 (IC-4 1.2.0 and NEW-IC-15), WP-SIZE-07 (IC-3)
 | IC-1 `ConnectionAgreement` | `connection.py` | **1.1.0** (reads 1.0.0) | `schemas/ic1_connection_agreement.v1.1.0.schema.json`; archived: `schemas/ic1_connection_agreement.v1.0.0.schema.json` | `contracts/ic1-connection-agreement/v1.1.0` (exists); `v1.0.0` exists |
 | IC-2 `CurtailmentScenarioSet` | `curtailment.py` | **1.1.0** (reads 1.0.0) | `schemas/ic2_curtailment_scenario_set.v1.1.0.schema.json`; archived: `schemas/ic2_curtailment_scenario_set.v1.0.0.schema.json` | `contracts/ic2-curtailment-scenario-set/v1.1.0` (exists); `v1.0.0` exists |
 | IC-13 `IdentityClaims` + `AuditEvent` (roadmap NEW-IC-13) | `identity.py`, `audit.py` | **1.0.0** (unchanged) | `schemas/ic13_identity_claims.v1.0.0.schema.json`, `schemas/ic13_audit_event.v1.0.0.schema.json` | `contracts/ic13-identity-audit/v1.0.0` (exists) |
-| IC-11 `ThermalFlexAvailability` + `FlexInstruction` + `FlexAcknowledgement` (roadmap NEW-IC-11) | `thermal_flex.py` | **1.1.0** (reads 1.0.0) | `schemas/ic11_thermal_flex_availability.v1.1.0.schema.json`, `schemas/ic11_flex_instruction.v1.1.0.schema.json`, `schemas/ic11_flex_acknowledgement.v1.1.0.schema.json`; archived: the three `v1.0.0` files | `contracts/ic11-thermal-flex/v1.1.0` (exists); `v1.0.0` exists |
+| IC-11 `ThermalFlexAvailability` + `FlexInstruction` + `FlexAcknowledgement`, and from 1.2.0 `ThermalTurnUpAvailability` + `TurnUpInstruction` (roadmap NEW-IC-11, NEW-IC-11-TURNUP) | `thermal_flex.py` | **1.2.0** (WP-THERM-12; reads 1.1.0 and 1.0.0) | `schemas/ic11_thermal_flex_availability.v1.2.0.schema.json`, `schemas/ic11_flex_instruction.v1.2.0.schema.json`, `schemas/ic11_flex_acknowledgement.v1.2.0.schema.json`, `schemas/ic11_thermal_turn_up_availability.v1.2.0.schema.json`, `schemas/ic11_turn_up_instruction.v1.2.0.schema.json`; archived: the three `v1.0.0` and the three `v1.1.0` files | `contracts/ic11-thermal-flex/v1.2.0` (annotated, on the commit that completes WP-THERM-12 on `neura/wp-therm12`); `v1.1.0` and `v1.0.0` exist |
 | IC-3 `DispatchEnvelope` + compiled `ResolvedTimeline` (roadmap WP-SIZE-07) | `dispatch_envelope.py` | **1.0.0** | `schemas/ic3_dispatch_envelope.v1.0.0.schema.json`, `schemas/ic3_resolved_timeline.v1.0.0.schema.json` | `contracts/ic3-dispatch-envelope/v1.0.0` |
 | IC-5 edge ↔ cloud protocol: `CloudToEdgeFrame` + `EdgeToCloudFrame` + `LinkProfile` (roadmap WP-EDGE-01) | `edge_cloud.py` | **1.0.0** | `schemas/ic5_cloud_to_edge_frame.v1.0.0.schema.json`, `schemas/ic5_edge_to_cloud_frame.v1.0.0.schema.json`, `schemas/ic5_link_profile.v1.0.0.schema.json` | `contracts/ic5-edge-cloud/v1.0.0` |
 | IC-9 `ComputeTurndownDeclaration` + `ResolvedTimeline` (roadmap WP-SITE-07, B8-01) | `compute_turndown.py` | **1.0.0** | `schemas/ic9_compute_turndown_declaration.v1.0.0.schema.json`, `schemas/ic9_resolved_timeline.v1.0.0.schema.json`; specification `specs/ic9_compute_turndown_declaration.v1.0.0.md` | `contracts/ic9-compute-turndown/v1.0.0` (annotated, local) |
@@ -20,18 +20,19 @@ IC-11 to 1.1.0 with it), WP-GRC-09 (IC-4 1.2.0 and NEW-IC-15), WP-SIZE-07 (IC-3)
 | IC-15 `ContractTemplateSet` + `ExecutedContractTerms` (roadmap NEW-IC-15) | `contract_templates.py`, texts and manifest in `templates/` | **1.0.0** | `schemas/ic15_contract_template_set.v1.0.0.schema.json`, `schemas/ic15_executed_contract_terms.v1.0.0.schema.json` | `contracts/ic15-contract-template-set/v1.0.0` (on the commit that completes WP-GRC-09) |
 
 A re-versioned module states `SUPPORTED_VERSIONS = ("1.0.0", "1.1.0")`: it reads both and writes the
-last; IC-4 states `("1.0.0", "1.1.0", "1.2.0")` and IC-12 `("1.0.0", "2.0.0", "2.1.0", "3.0.0",
-"3.1.0", "3.2.0", "3.3.0")`. Twenty-five archived files are kept byte for byte and pinned by SHA-256
+last; IC-4 and IC-11 state `("1.0.0", "1.1.0", "1.2.0")` and IC-12 `("1.0.0", "2.0.0", "2.1.0",
+"3.0.0", "3.1.0", "3.2.0", "3.3.0")`. Twenty-eight archived files are kept byte for byte and pinned by SHA-256
 (`__main__.ARCHIVED`): the six `v1.0.0` files, IC-4 `v1.1.0`, the three IC-12 `v1.0.0` files, the
 three IC-12 `v2.0.0` files (superseded by the additive minor 2.1.0, WP-UW-03, D79), the three IC-12
 `v2.1.0` files (superseded by the major 3.0.0, WP-UW-07, D103/D104), the three IC-12 `v3.0.0` files
 (superseded by the additive minor 3.1.0, WP-UW-17, D128 to D132; released as 2.2.0 on its branch,
 which was cut before 3.0.0), the three IC-12 `v3.1.0` files (superseded by the additive minor
-3.2.0, WP-SIZE-02, D178: the constraint-library stamp on `OptimisationResult`) and the three IC-12
-`v3.2.0` files (superseded by the additive minor 3.3.0, WP-UW-05, D231 and D239:
-the revenue tier ledger on `QuoteRecord`). IC-12's models are
-not in this package: they are the chassis in `gridq.schemas`, and only the checker reads them. The
-four `v1.1.0` tags are annotated and sit on one commit, the one that completes WP-BO-06 on branch
+3.2.0, WP-SIZE-02, D178: the constraint-library stamp on `OptimisationResult`), the three IC-12
+`v3.2.0` files (superseded by the additive minor 3.3.0, WP-UW-05, D231 and D239: the revenue tier
+ledger on `QuoteRecord`) and the three IC-11 `v1.1.0` files (superseded by the additive minor
+1.2.0, WP-THERM-12: demand increase). IC-12's models are not in this package: they are the chassis
+in `gridq.schemas`, and only the checker reads them. The four `v1.1.0` tags are annotated and sit
+on one commit, the one that completes WP-BO-06 on branch
 `roadmap/wp-bo06`. The IC-4 `v1.2.0` and IC-15 `v1.0.0` tags sit on the commit that completes
 WP-GRC-09 on branch `roadmap/wp-grc09-templates`. The IC-3 `v1.0.0` tag is annotated and sits on the
 commit that completes WP-SIZE-07 on branch `roadmap/wp-size07-ic3`. The IC-12 `v3.0.0` tag is
@@ -399,6 +400,50 @@ Mutation checks (`test_ic11_thermal_flex.py`): fifteen IC-11 guards are reverted
 mutants put back the start-only check, or step over a clock change. The five F2 mutants drop the SLA
 nesting, either point check, or either `binding_source` equality. See "Mutation checks" below.
 
+### IC-11 1.2.0: demand increase (pre-cooling), WP-THERM-12
+
+Roadmap NEW-IC-11-TURNUP (B2-04). Decisions D240 to D246 (renumbered at merge). Tag
+`contracts/ic11-thermal-flex/v1.2.0`, annotated, on the commit that completes WP-THERM-12.
+
+- **Companion payloads, not new fields** (D240). The canonical hash dumps every field and
+  no field accepts `None`, so turn-up lives in two payloads that exist only at 1.2.0. The three
+  reduction payloads gain only `"1.2.0"` in their version literal; their 1.2.0 schemas differ from
+  1.1.0 only there and in the new reason code (tested), and every 1.0.0 and 1.1.0 fixture keeps its
+  golden hash under 1.2.0 code.
+- **`ThermalTurnUpAvailability`** names a 1.1.0 or later reduction surface by content hash
+  (`reduction`) and copies nothing: seasons, bands, the GB clock and `limits.binding` exist once.
+  `bind_turn_up(surface, turn_up)` checks the hash, site, record class, a validity window inside the
+  surface's, the surface's (season, band) cells in its order, and every `increase_kw` against the
+  cooling electrical capacity.
+- **Three surface-level states, one form each.** `TurnUpGrid` (cells `turn_up`, `zero_turn_up`,
+  `unavailable`, `unknown`); `NoTurnUpCapability` with a `NoTurnUpReason`, a finding at the evidence
+  class that the plant cannot raise demand in any cell; or `Unknown`, not assessed. A grid needs a
+  cell that is not unknown and a `turn_up` or `unknown` cell, so it cannot stand in for either
+  (acceptance 2). A reduction cell's `zero_flex` says nothing about turn-up.
+- **A declared turn-up kW is firm in the same sense as a reduction kW** (acceptance 3): `increase_kw`
+  can be added for `duration_min` at any start inside the cell, within the binding band. The curve
+  is a frontier (durations up, kW down), as `Flex` is.
+- **`Payback`, the energy relation** (D241, D244). After release demand is never above
+  baseline, at most `peak_kw` below it, and in total between `min_energy_kwh` (floor) and
+  `energy_kwh` (ceiling) below it, back on baseline within `recovery_min`. A reduction that starts
+  exactly as its pre-cool ends keeps its declared kW and its rebound energy falls by at least the
+  floor (`chained_rebound`); `net_energy_kwh(point)` gives the exact net-energy bracket.
+- **`TurnUpInstruction`** carries `direction: "increase"`, `increase_kw`, `turn_up` (a `TurnUpRef`)
+  and `buys` (the `FlexInstructionRef` of the reduction it is bought for, or not applicable).
+  `check_pair` binds the two by id and hash and reports whether they are chained.
+- **One check for both ends, per direction** (D242, layer 1).
+  `check_turn_up_instruction(surface, turn_up, instruction)` mirrors `check_instruction`: kW from
+  the start cell's turn-up curve, everything else over the whole event. It returns a `TurnUpCheck`
+  (answer a `TurnUpAnswer`), so `InstructionCheck.answer` keeps its 1.1.0 type (D245). A turn-up sent to a surface
+  with no turn-up capability is refused `direction_not_offered` (new in 1.2.0, and only an
+  acknowledgement labelled 1.2.0 may carry it). `verify_acknowledgement` and `accepted_kw` take
+  either instruction, and a turn-up is acknowledged only at 1.2.0. Layer 2, the live refusal of a
+  pre-cool that would take the measured point outside the band, is the producer's
+  (`gridq.thermal.admission`), because the contract cannot import a plant model.
+
+Conformance: `test_ic11_v120.py`, against nine fixtures in `fixtures/ic11_v120/` that the WP-THERM-03
+plant model produces (`_ic11_v120_fixtures.py`), with nine mutation checks of their own.
+
 ## IC-15: the contract template set (WP-GRC-09)
 
 Roadmap NEW-IC-15. Spec D2 needs seven contract templates, and §10A has no contract for them.
@@ -683,8 +728,11 @@ decisions D148 to D153 (`docs/decisions.md`), in brief:
 
 ## Mutation checks
 
-**197 guards** are reverted one at a time, in memory, in a fresh interpreter, and each guard's test
-must fail (pytest exit 1): the fifty-one IC-14 guards (`test_ic14_telemetry_series.py`: the
+**206 guards** are reverted one at a time, in memory, in a fresh interpreter, and each guard's test
+must fail (pytest exit 1): the nine IC-11 1.2.0 guards (`test_ic11_v120.py`: the payback bracket,
+the no-capability grid rule, `direction_not_offered`, the start-cell curve, the cell order in
+`bind_turn_up`, both 1.2.0 acknowledgement rules, the pair's start and the chained rebound's floor),
+the fifty-one IC-14 guards (`test_ic14_telemetry_series.py`: the
 block tiling, the raw and curated validators, the gap and clock rules in `resample`, the tracker,
 the chain, supersession, tenancy and `read_guard`, data age, OPC UA and the converters), the
 forty-two IC-9 guards (`test_ic9_compute_turndown.py`: every

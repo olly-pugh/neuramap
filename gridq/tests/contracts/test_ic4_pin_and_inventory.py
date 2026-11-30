@@ -108,6 +108,8 @@ def test_ic4_is_referenced_by_every_contract_that_embeds_it() -> None:
         "ic1_connection_agreement",
         "ic2_curtailment_scenario_set",
         "ic11_thermal_flex_availability",
+        # IC-11 1.2.0 (WP-THERM-12): a turn-up surface carries its modelled basis.
+        "ic11_thermal_turn_up_availability",
         # IC-3 1.0.0 (WP-SIZE-07): a committed service's basis may be an IC-4 reference.
         "ic3_dispatch_envelope",
         # IC-5 1.0.0 (WP-EDGE-01): an envelope_install frame carries the whole IC-3 envelope.
@@ -144,7 +146,7 @@ _SUPPORTED = {
     evidence: ("1.0.0", "1.1.0", "1.2.0"),
     connection: ("1.0.0", "1.1.0"),
     curtailment: ("1.0.0", "1.1.0"),
-    thermal_flex: ("1.0.0", "1.1.0"),
+    thermal_flex: ("1.0.0", "1.1.0", "1.2.0"),
 }
 
 

@@ -1,0 +1,664 @@
+{
+  "$defs": {
+    "AvailabilityRef": {
+      "additionalProperties": false,
+      "description": "A reference to an IC-11 availability surface by content hash.",
+      "properties": {
+        "availability_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Availability Hash",
+          "type": "string"
+        },
+        "contract": {
+          "const": "IC-11",
+          "title": "Contract",
+          "type": "string"
+        },
+        "contract_version": {
+          "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "kind": {
+          "const": "thermal_flex_availability_ref",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "contract",
+        "contract_version",
+        "availability_hash"
+      ],
+      "title": "AvailabilityRef",
+      "type": "object"
+    },
+    "EvidenceClass": {
+      "description": "Spec A4-03 \"modelled → trialled → metered\". `EVIDENCE_RANK` orders them, weakest first.\n\nThere is no synthetic member: synthetic fixtures say so in ``record_class`` and still carry\na real evidence class, so consumers can exercise every class against fixtures.",
+      "enum": [
+        "modelled",
+        "trialled",
+        "metered"
+      ],
+      "title": "EvidenceClass",
+      "type": "string"
+    },
+    "EvidenceRef": {
+      "additionalProperties": false,
+      "description": "A reference to an IC-4 instance by its content hash (what IC-1 and others embed).",
+      "properties": {
+        "contract": {
+          "const": "IC-4",
+          "title": "Contract",
+          "type": "string"
+        },
+        "contract_version": {
+          "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "evidence_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Evidence Hash",
+          "type": "string"
+        },
+        "kind": {
+          "const": "evidence_ref",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "contract",
+        "contract_version",
+        "evidence_hash"
+      ],
+      "title": "EvidenceRef",
+      "type": "object"
+    },
+    "MeteredBasis": {
+      "additionalProperties": false,
+      "description": "Measured on commissioned metering across real events against a baseline method fixed in\nadvance (A4-04). Requires IC-4 evidence: the meter records and the baseline method.",
+      "properties": {
+        "baseline_method": {
+          "$ref": "#/$defs/EvidenceRef"
+        },
+        "kind": {
+          "const": "metered",
+          "title": "Kind",
+          "type": "string"
+        },
+        "meter_evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceRef"
+          },
+          "minItems": 1,
+          "title": "Meter Evidence",
+          "type": "array"
+        },
+        "n_events": {
+          "minimum": 1,
+          "title": "N Events",
+          "type": "integer"
+        },
+        "observed_from": {
+          "format": "date-time",
+          "title": "Observed From",
+          "type": "string"
+        },
+        "observed_until": {
+          "format": "date-time",
+          "title": "Observed Until",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "meter_evidence",
+        "baseline_method",
+        "observed_from",
+        "observed_until",
+        "n_events"
+      ],
+      "title": "MeteredBasis",
+      "type": "object"
+    },
+    "ModelledBasis": {
+      "additionalProperties": false,
+      "description": "Produced by a plant model (A4-01/WP-THERM-03), identified by its run inputs.",
+      "properties": {
+        "calibration_evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceRef"
+          },
+          "title": "Calibration Evidence",
+          "type": "array"
+        },
+        "input_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Input Hash",
+          "type": "string"
+        },
+        "kind": {
+          "const": "modelled",
+          "title": "Kind",
+          "type": "string"
+        },
+        "model": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Model",
+          "type": "string"
+        },
+        "model_version": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Model Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "model",
+        "model_version",
+        "input_hash",
+        "calibration_evidence"
+      ],
+      "title": "ModelledBasis",
+      "type": "object"
+    },
+    "NoTurnUpCapability": {
+      "additionalProperties": false,
+      "description": "Assessed: the plant offers no demand increase anywhere on the surface, for a coded reason.\nDistinct from `Unknown` (not assessed): an increase is refused ``direction_not_offered``.",
+      "properties": {
+        "detail": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Detail",
+          "type": "string"
+        },
+        "kind": {
+          "const": "no_turn_up_capability",
+          "title": "Kind",
+          "type": "string"
+        },
+        "reason_code": {
+          "$ref": "#/$defs/NoTurnUpReason"
+        }
+      },
+      "required": [
+        "kind",
+        "reason_code",
+        "detail"
+      ],
+      "title": "NoTurnUpCapability",
+      "type": "object"
+    },
+    "NoTurnUpReason": {
+      "description": "1.2.0: why a plant declares no turn-up capability at all (a finding, not \"unknown\").",
+      "enum": [
+        "no_spare_capacity",
+        "no_headroom_above_lower_limits",
+        "rate_of_change_limit",
+        "no_return_within_horizon",
+        "no_controllable_increase"
+      ],
+      "title": "NoTurnUpReason",
+      "type": "string"
+    },
+    "Payback": {
+      "additionalProperties": false,
+      "description": "After a turn-up hold is released the plant returns the stored cold: its electrical demand\nruns **below** the counterfactual baseline until the cold is gone.\n\nA firm bracket: over the ``recovery_min`` minutes after release, demand\nis never above baseline, never more than ``peak_kw`` below it, and in total at least\n``min_energy_kwh`` and at most ``energy_kwh`` below it. ``energy_kwh`` and ``peak_kw`` are\nupper bounds (rounded up), ``min_energy_kwh`` a lower bound (rounded down). All zero declares\nno payback.",
+      "properties": {
+        "energy_kwh": {
+          "minimum": 0,
+          "title": "Energy Kwh",
+          "type": "integer"
+        },
+        "min_energy_kwh": {
+          "minimum": 0,
+          "title": "Min Energy Kwh",
+          "type": "integer"
+        },
+        "peak_kw": {
+          "minimum": 0,
+          "title": "Peak Kw",
+          "type": "integer"
+        },
+        "recovery_min": {
+          "minimum": 0,
+          "title": "Recovery Min",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "energy_kwh",
+        "min_energy_kwh",
+        "peak_kw",
+        "recovery_min"
+      ],
+      "title": "Payback",
+      "type": "object"
+    },
+    "ResponseTerms": {
+      "additionalProperties": false,
+      "description": "How fast the declared reduction arrives: notice needed before ``start``, and minutes from\n``start`` to the full reduction. ``duration_min`` counts from ``start``.",
+      "properties": {
+        "kind": {
+          "const": "response_terms",
+          "title": "Kind",
+          "type": "string"
+        },
+        "min_notice_min": {
+          "minimum": 0,
+          "title": "Min Notice Min",
+          "type": "integer"
+        },
+        "ramp_min": {
+          "minimum": 0,
+          "title": "Ramp Min",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "min_notice_min",
+        "ramp_min"
+      ],
+      "title": "ResponseTerms",
+      "type": "object"
+    },
+    "TrialledBasis": {
+      "additionalProperties": false,
+      "description": "Observed in a bounded trial of flex events against a baseline method fixed in advance\n(A4-04). Requires IC-4 evidence: the trial records and the registered baseline method.",
+      "properties": {
+        "baseline_method": {
+          "$ref": "#/$defs/EvidenceRef"
+        },
+        "kind": {
+          "const": "trialled",
+          "title": "Kind",
+          "type": "string"
+        },
+        "n_events": {
+          "minimum": 1,
+          "title": "N Events",
+          "type": "integer"
+        },
+        "observed_from": {
+          "format": "date-time",
+          "title": "Observed From",
+          "type": "string"
+        },
+        "observed_until": {
+          "format": "date-time",
+          "title": "Observed Until",
+          "type": "string"
+        },
+        "trial_evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceRef"
+          },
+          "minItems": 1,
+          "title": "Trial Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "trial_evidence",
+        "baseline_method",
+        "observed_from",
+        "observed_until",
+        "n_events"
+      ],
+      "title": "TrialledBasis",
+      "type": "object"
+    },
+    "TurnUp": {
+      "additionalProperties": false,
+      "description": "A cell with turn-up: a duration-capability curve, longest hold last. Durations strictly\nincrease and kW strictly decrease, so a curve has one encoding (as `Flex`).",
+      "properties": {
+        "curve": {
+          "items": {
+            "$ref": "#/$defs/TurnUpPoint"
+          },
+          "minItems": 1,
+          "title": "Curve",
+          "type": "array"
+        },
+        "kind": {
+          "const": "turn_up",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "curve"
+      ],
+      "title": "TurnUp",
+      "type": "object"
+    },
+    "TurnUpCell": {
+      "additionalProperties": false,
+      "properties": {
+        "availability": {
+          "discriminator": {
+            "mapping": {
+              "turn_up": "#/$defs/TurnUp",
+              "unavailable": "#/$defs/Unavailable",
+              "unknown": "#/$defs/Unknown",
+              "zero_turn_up": "#/$defs/ZeroTurnUp"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/TurnUp"
+            },
+            {
+              "$ref": "#/$defs/ZeroTurnUp"
+            },
+            {
+              "$ref": "#/$defs/Unavailable"
+            },
+            {
+              "$ref": "#/$defs/Unknown"
+            }
+          ],
+          "title": "Availability"
+        },
+        "band_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Band Id",
+          "type": "string"
+        },
+        "season_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Season Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "season_id",
+        "band_id",
+        "availability"
+      ],
+      "title": "TurnUpCell",
+      "type": "object"
+    },
+    "TurnUpGrid": {
+      "additionalProperties": false,
+      "description": "The turn-up cells, one per (season, band) of the reduction surface, in its order\n(`bind_turn_up` checks the order against the surface), with the increase's response terms.\n\nOne form per state: a grid holds at least one cell that is not ``unknown`` (all unknown is\nthe surface-level `Unknown`) and at least one ``turn_up`` or ``unknown`` cell (a grid of\nonly ``zero_turn_up`` and ``unavailable`` cells is `NoTurnUpCapability`).",
+      "properties": {
+        "cells": {
+          "items": {
+            "$ref": "#/$defs/TurnUpCell"
+          },
+          "minItems": 1,
+          "title": "Cells",
+          "type": "array"
+        },
+        "kind": {
+          "const": "turn_up_grid",
+          "title": "Kind",
+          "type": "string"
+        },
+        "response": {
+          "discriminator": {
+            "mapping": {
+              "response_terms": "#/$defs/ResponseTerms",
+              "unknown": "#/$defs/Unknown"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ResponseTerms"
+            },
+            {
+              "$ref": "#/$defs/Unknown"
+            }
+          ],
+          "title": "Response"
+        }
+      },
+      "required": [
+        "kind",
+        "response",
+        "cells"
+      ],
+      "title": "TurnUpGrid",
+      "type": "object"
+    },
+    "TurnUpPoint": {
+      "additionalProperties": false,
+      "description": "``increase_kw`` can be added above baseline for ``duration_min`` minutes, then the plant\npays back ``payback``. Firm in the same sense as a `FlexPoint`: deliverable at any event start\ninside the cell, within the binding IT-safety band. Always positive (zero is `ZeroTurnUp`).",
+      "properties": {
+        "duration_min": {
+          "maximum": 1440,
+          "minimum": 1,
+          "title": "Duration Min",
+          "type": "integer"
+        },
+        "increase_kw": {
+          "minimum": 1,
+          "title": "Increase Kw",
+          "type": "integer"
+        },
+        "payback": {
+          "$ref": "#/$defs/Payback"
+        }
+      },
+      "required": [
+        "duration_min",
+        "increase_kw",
+        "payback"
+      ],
+      "title": "TurnUpPoint",
+      "type": "object"
+    },
+    "Unavailable": {
+      "additionalProperties": false,
+      "description": "Not offered in this cell at all, for a coded reason. No instruction may start in it or\nrun into it (`check_instruction` reads the whole event).",
+      "properties": {
+        "detail": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Detail",
+          "type": "string"
+        },
+        "kind": {
+          "const": "unavailable",
+          "title": "Kind",
+          "type": "string"
+        },
+        "reason_code": {
+          "$ref": "#/$defs/UnavailableReason"
+        }
+      },
+      "required": [
+        "kind",
+        "reason_code",
+        "detail"
+      ],
+      "title": "Unavailable",
+      "type": "object"
+    },
+    "UnavailableReason": {
+      "description": "Why a cell is not offered at all (as distinct from offered at 0 kW).",
+      "enum": [
+        "control_authority_not_granted",
+        "outside_agreed_window",
+        "host_withdrawn",
+        "maintenance",
+        "plant_fault"
+      ],
+      "title": "UnavailableReason",
+      "type": "string"
+    },
+    "Unknown": {
+      "additionalProperties": false,
+      "description": "A value that exists but is not known. Always explicit, always with a reason; never ``None``.\n\nSerialised as ``{\"kind\": \"unknown\", \"reason\": \"...\"}``. ``kind`` is required (no default) so\na hand-written payload that omits it is refused rather than guessed at.",
+      "properties": {
+        "kind": {
+          "const": "unknown",
+          "title": "Kind",
+          "type": "string"
+        },
+        "reason": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "reason"
+      ],
+      "title": "Unknown",
+      "type": "object"
+    },
+    "ZeroTurnUp": {
+      "additionalProperties": false,
+      "description": "Assessed, offered, and the answer is 0 kW of increase in this cell.",
+      "properties": {
+        "kind": {
+          "const": "zero_turn_up",
+          "title": "Kind",
+          "type": "string"
+        },
+        "reason": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "reason"
+      ],
+      "title": "ZeroTurnUp",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "IC-11 v1.2.0 turn-up (pre-cooling) availability, the companion of one reduction surface.\n\n``reduction`` names the `ThermalFlexAvailability` it extends, by hash; the grid, the limits,\nthe clock and the meaning of a firm kW are that surface's (`bind_turn_up`). ``turn_up`` is a\n`TurnUpGrid`, a `NoTurnUpCapability` finding, or `Unknown`, never null.",
+  "properties": {
+    "contract": {
+      "const": "IC-11",
+      "default": "IC-11",
+      "title": "Contract",
+      "type": "string"
+    },
+    "contract_version": {
+      "const": "1.2.0",
+      "default": "1.2.0",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "evidence": {
+      "discriminator": {
+        "mapping": {
+          "metered": "#/$defs/MeteredBasis",
+          "modelled": "#/$defs/ModelledBasis",
+          "trialled": "#/$defs/TrialledBasis"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ModelledBasis"
+        },
+        {
+          "$ref": "#/$defs/TrialledBasis"
+        },
+        {
+          "$ref": "#/$defs/MeteredBasis"
+        }
+      ],
+      "title": "Evidence"
+    },
+    "evidence_class": {
+      "$ref": "#/$defs/EvidenceClass"
+    },
+    "issued_at": {
+      "format": "date-time",
+      "title": "Issued At",
+      "type": "string"
+    },
+    "record_class": {
+      "enum": [
+        "registered",
+        "synthetic_fixture"
+      ],
+      "title": "Record Class",
+      "type": "string"
+    },
+    "reduction": {
+      "$ref": "#/$defs/AvailabilityRef"
+    },
+    "site_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Site Id",
+      "type": "string"
+    },
+    "turn_up": {
+      "discriminator": {
+        "mapping": {
+          "no_turn_up_capability": "#/$defs/NoTurnUpCapability",
+          "turn_up_grid": "#/$defs/TurnUpGrid",
+          "unknown": "#/$defs/Unknown"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/TurnUpGrid"
+        },
+        {
+          "$ref": "#/$defs/NoTurnUpCapability"
+        },
+        {
+          "$ref": "#/$defs/Unknown"
+        }
+      ],
+      "title": "Turn Up"
+    },
+    "turn_up_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Turn Up Id",
+      "type": "string"
+    },
+    "valid_from": {
+      "format": "date-time",
+      "title": "Valid From",
+      "type": "string"
+    },
+    "valid_until": {
+      "format": "date-time",
+      "title": "Valid Until",
+      "type": "string"
+    }
+  },
+  "required": [
+    "turn_up_id",
+    "site_id",
+    "record_class",
+    "reduction",
+    "issued_at",
+    "valid_from",
+    "valid_until",
+    "evidence_class",
+    "evidence",
+    "turn_up"
+  ],
+  "title": "ThermalTurnUpAvailability",
+  "type": "object"
+}

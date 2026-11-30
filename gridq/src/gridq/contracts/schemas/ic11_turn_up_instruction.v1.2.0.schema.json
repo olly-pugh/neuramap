@@ -1,0 +1,294 @@
+{
+  "$defs": {
+    "AvailabilityRef": {
+      "additionalProperties": false,
+      "description": "A reference to an IC-11 availability surface by content hash.",
+      "properties": {
+        "availability_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Availability Hash",
+          "type": "string"
+        },
+        "contract": {
+          "const": "IC-11",
+          "title": "Contract",
+          "type": "string"
+        },
+        "contract_version": {
+          "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "kind": {
+          "const": "thermal_flex_availability_ref",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "contract",
+        "contract_version",
+        "availability_hash"
+      ],
+      "title": "AvailabilityRef",
+      "type": "object"
+    },
+    "FlexInstructionRef": {
+      "additionalProperties": false,
+      "description": "A reference to a reduction `FlexInstruction` by id and content hash.",
+      "properties": {
+        "instruction_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Instruction Hash",
+          "type": "string"
+        },
+        "instruction_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "title": "Instruction Id",
+          "type": "string"
+        },
+        "kind": {
+          "const": "flex_instruction_ref",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "instruction_id",
+        "instruction_hash"
+      ],
+      "title": "FlexInstructionRef",
+      "type": "object"
+    },
+    "InstructionIssuer": {
+      "description": "Who issued a flex instruction to ThermaFlex.\n\nIC-4 `IssuerRole` deliberately has no Neura member (Neura cannot issue *evidence*), but the\nnormal issuer of a flex instruction is Neura's B2 dispatch (TF-04). So the issuer has its own\nenum, and the upstream party the instruction serves is an IC-4 `IssuerRole`\n(``FlexInstruction.on_behalf_of``).",
+      "enum": [
+        "neura_dispatch",
+        "neura_operator"
+      ],
+      "title": "InstructionIssuer",
+      "type": "string"
+    },
+    "IssuerRole": {
+      "description": "Who issued the document. **Neura is not an issuer role**: a claim Neura authors about\nitself or a site is an assumption or a derived record, never evidence. Neura may *verify*.",
+      "enum": [
+        "dno",
+        "idno",
+        "neso",
+        "elexon",
+        "emr_settlement",
+        "ofgem",
+        "government",
+        "supplier",
+        "aggregator",
+        "customer",
+        "host",
+        "meter_operator",
+        "oem",
+        "insurer",
+        "lender",
+        "independent_engineer",
+        "legal_adviser",
+        "certification_body",
+        "data_provider",
+        "funder",
+        "research_partner",
+        "independent_verifier"
+      ],
+      "title": "IssuerRole",
+      "type": "string"
+    },
+    "NotApplicable": {
+      "additionalProperties": false,
+      "description": "A term that does not exist for this record (e.g. a LIFO position on a firm connection).\n\nDistinct from `Unknown`: \"not applicable\" is a statement about the agreement, \"unknown\" is a\nstatement about our knowledge of it. Both carry a reason.",
+      "properties": {
+        "kind": {
+          "const": "not_applicable",
+          "title": "Kind",
+          "type": "string"
+        },
+        "reason": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "reason"
+      ],
+      "title": "NotApplicable",
+      "type": "object"
+    },
+    "TurnUpRef": {
+      "additionalProperties": false,
+      "description": "A reference to an IC-11 turn-up surface by content hash.",
+      "properties": {
+        "contract": {
+          "const": "IC-11",
+          "title": "Contract",
+          "type": "string"
+        },
+        "contract_version": {
+          "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "kind": {
+          "const": "thermal_turn_up_availability_ref",
+          "title": "Kind",
+          "type": "string"
+        },
+        "turn_up_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Turn Up Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "contract",
+        "contract_version",
+        "turn_up_hash"
+      ],
+      "title": "TurnUpRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "IC-11 v1.2.0: a request to ThermaFlex to **increase** cooling demand (pre-cool).\n\n``direction`` is stated, never implied. ``buys`` names the reduction the pre-cool is bought\nfor, or is not applicable (a turn-up for its own sake: a price trough, a DSR turn-up). Times\nas `FlexInstruction`.",
+  "properties": {
+    "ack_deadline": {
+      "format": "date-time",
+      "title": "Ack Deadline",
+      "type": "string"
+    },
+    "availability": {
+      "$ref": "#/$defs/AvailabilityRef"
+    },
+    "buys": {
+      "discriminator": {
+        "mapping": {
+          "flex_instruction_ref": "#/$defs/FlexInstructionRef",
+          "not_applicable": "#/$defs/NotApplicable"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/FlexInstructionRef"
+        },
+        {
+          "$ref": "#/$defs/NotApplicable"
+        }
+      ],
+      "title": "Buys"
+    },
+    "contract": {
+      "const": "IC-11",
+      "default": "IC-11",
+      "title": "Contract",
+      "type": "string"
+    },
+    "contract_version": {
+      "const": "1.2.0",
+      "default": "1.2.0",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "direction": {
+      "const": "increase",
+      "title": "Direction",
+      "type": "string"
+    },
+    "duration_min": {
+      "maximum": 1440,
+      "minimum": 1,
+      "title": "Duration Min",
+      "type": "integer"
+    },
+    "increase_kw": {
+      "minimum": 1,
+      "title": "Increase Kw",
+      "type": "integer"
+    },
+    "instruction_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "title": "Instruction Id",
+      "type": "string"
+    },
+    "issued_at": {
+      "format": "date-time",
+      "title": "Issued At",
+      "type": "string"
+    },
+    "issuer_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Issuer Id",
+      "type": "string"
+    },
+    "issuer_role": {
+      "$ref": "#/$defs/InstructionIssuer"
+    },
+    "on_behalf_of": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/IssuerRole"
+        },
+        {
+          "$ref": "#/$defs/NotApplicable"
+        }
+      ],
+      "title": "On Behalf Of"
+    },
+    "site_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Site Id",
+      "type": "string"
+    },
+    "start": {
+      "format": "date-time",
+      "title": "Start",
+      "type": "string"
+    },
+    "stream": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/NotApplicable"
+        }
+      ],
+      "title": "Stream"
+    },
+    "turn_up": {
+      "$ref": "#/$defs/TurnUpRef"
+    }
+  },
+  "required": [
+    "instruction_id",
+    "site_id",
+    "availability",
+    "turn_up",
+    "issued_at",
+    "issuer_role",
+    "issuer_id",
+    "on_behalf_of",
+    "stream",
+    "direction",
+    "increase_kw",
+    "start",
+    "duration_min",
+    "ack_deadline",
+    "buys"
+  ],
+  "title": "TurnUpInstruction",
+  "type": "object"
+}
