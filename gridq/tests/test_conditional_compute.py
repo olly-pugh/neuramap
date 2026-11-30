@@ -248,8 +248,12 @@ def test_the_conditional_family_is_catalogued_and_compiled_by_both_paths() -> No
 def test_the_library_release_is_a_minor_with_its_hash_pinned() -> None:
     from gridq.constraint_library import _releases, identity
 
-    assert identity.LIBRARY_VERSION == "1.1.0"
-    assert _releases.RELEASES["1.1.0"] == identity.library_hash()
+    # 1.1.0 is WP-SIZE-11's release, pinned as released; a later release (1.2.0, WP-SIZE-03) moves
+    # the installed version and hash on, never this entry.
+    assert _releases.RELEASES["1.1.0"] == (
+        "sha256:3325d58ca590c0825dff26bbda4fc6ce0e47eeefd5123947d9eae65a3bfae055"
+    )
+    assert _releases.RELEASES[identity.LIBRARY_VERSION] == identity.library_hash()
 
 
 # ============================================================================ 1. conditional

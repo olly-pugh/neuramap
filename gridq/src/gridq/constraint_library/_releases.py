@@ -17,4 +17,12 @@ RELEASES: Final[dict[str, str]] = {
     # constraints compiled only on a conditional overlay solve handed a declared IC-9 envelope.
     # No existing row, bound or default changed.
     "1.1.0": "sha256:3325d58ca590c0825dff26bbda4fc6ce0e47eeefd5123947d9eae65a3bfae055",
+    # 1.2.0, a minor (WP-SIZE-03, D-NEW-SIZE03-5): two constraints added, commitment_stacking_hold
+    # (the stacking_hold_up / stacking_hold_down kinds, subordinate to contracts, and the new
+    # availability_reserve_aggregate_down row) and commitment_sale_bar (`sale_bar_mask`, read by
+    # the solver's DFS price and export bound). No existing row, bound or default changed: with no
+    # such descriptor on the seam every model is byte-identical to 1.1.0. Built on 1.1.0
+    # (WP-SIZE-11), whose release is unedited; the branch's own pre-merge "1.1.0" was never merged
+    # and is retired.
+    "1.2.0": "sha256:74c5e347acc8bbfa860caa66a424b8ea443bc13db3960dff70d76096ad3308a7",
 }
