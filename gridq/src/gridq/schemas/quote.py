@@ -19,6 +19,7 @@ from gridq.schemas.references import (
     canonical_evidence_links,
     omit_unset,
 )
+from gridq.schemas.revenue_tiers import RevenueTierLedger
 from gridq.schemas.sizing import SizingGrid
 
 #: The one string that lets an UNDERWRITTEN quote exist on a T0 site (N19).
@@ -163,6 +164,16 @@ class QuoteRecord(GridQModel):
     #: assembly. ``None`` when there is none; absent from the dump then. The record itself is
     #: never hashed into ``input_hash``; the links reach the hash through the site and the result.
     evidence_refs: tuple[EvidenceLink, ...] | None = None
+    # --- three-tier revenue classification (IC-12 3.3.0, WP-UW-05, spec A6-03) -------------------
+    #: Every pound on ``optimisation_result`` tagged firm/contracted, evidence-supported or
+    #: conditional, with the evidence id it rests on, plus the per-stream evidence basis the tags
+    #: came from (`gridq.schemas.revenue_tiers`). A label only: it moves no figure and no firmness
+    #: (D-NEW-UW05-1). Written by `quotes.assembly` on every new record: the underwriting plug-in's
+    #: ``revenue_tier_classifier`` ledger when the engine reports one, else CORE's
+    #: ``not_assessed`` ledger, in which every pound is conditional. ``None`` on a record persisted
+    #: before 3.3.0; absent from the dump then, and a renderer reads such a record as not assessed.
+    #: Not in ``input_hash``: the record is never hashed, so no ``quote_id`` moves.
+    revenue_tiers: RevenueTierLedger | None = None
     data_tier: DataTier
     expiry_date: date | None = None
     status_history: list[StatusHistoryEntry] = Field(default_factory=list)
@@ -171,12 +182,23 @@ class QuoteRecord(GridQModel):
 
     @model_serializer(mode="wrap")
     def _dump_without_unset_growth(self, handler: SerializerFunctionWrapHandler) -> Any:
-        return omit_unset(handler(self), ("connection_agreement", "evidence_refs"))
+        return omit_unset(handler(self), ("connection_agreement", "evidence_refs", "revenue_tiers"))
 
     @model_validator(mode="after")
     def _canonicalise_evidence_refs(self) -> QuoteRecord:
         """Order the evidence links, refuse duplicates, collapse empty to None (IC-12 2.0.0)."""
         self.evidence_refs = canonical_evidence_links(self.evidence_refs)
+        return self
+
+    @model_validator(mode="after")
+    def _revenue_tiers_cover_the_result(self) -> QuoteRecord:
+        """A tier ledger tags exactly the result's figures, no more and no fewer (WP-UW-05)."""
+        if self.revenue_tiers is not None:
+            problems = self.revenue_tiers.coverage_problems(self.optimisation_result)
+            if problems:
+                raise ValueError(
+                    "revenue_tiers does not cover optimisation_result: " + "; ".join(problems)
+                )
         return self
 
     @model_validator(mode="after")

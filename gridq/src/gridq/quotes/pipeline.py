@@ -54,6 +54,7 @@ from gridq.schemas import (
     OptimisationResult,
     QuoteMode,
     QuoteRecord,
+    RevenueTierLedger,
     ScenarioSensitivity,
     SiteModel,
     SizingGrid,
@@ -654,6 +655,12 @@ def generate_quote(
     #    `study_basis=` argument below) rather than off this local, so a consumer re-assessing a
     #    persisted record gets the same answer. Pinned end-to-end by
     #    `tests/test_study_basis_marker_and_band.py`.
+    # The tier ledger (WP-UW-05): every pound tagged firm/contracted, evidence-supported or
+    # conditional by the underwriting plug-in's `revenue_tier_classifier`. Same duck-typed hook
+    # pattern; an engine without it gets CORE's `not_assessed` ledger in `assemble_quote_record`.
+    tiers_hook = getattr(engine, "last_revenue_tiers", None)
+    reported_tiers = tiers_hook() if callable(tiers_hook) else None
+    revenue_tiers = reported_tiers if isinstance(reported_tiers, RevenueTierLedger) else None
     study_basis_hook = getattr(engine, "last_study_basis", None)
     study_basis = study_basis_hook() if callable(study_basis_hook) else None
     confidence_ceiling = admission.confidence_ceiling
@@ -692,6 +699,7 @@ def generate_quote(
         half_hourly_basis=admission.basis,
         confidence_ceiling=confidence_ceiling,
         study_basis=study_basis,
+        revenue_tiers=revenue_tiers,
     )
     assessment = assess_confidence(
         site,

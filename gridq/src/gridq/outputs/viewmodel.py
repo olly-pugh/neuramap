@@ -30,6 +30,8 @@ from itertools import chain
 from textwrap import shorten
 
 from gridq.schemas import (
+    TIER_LABELS,
+    TIER_ORDER,
     AvailabilityWindow,
     BankableStatus,
     DerivedAssumption,
@@ -37,10 +39,13 @@ from gridq.schemas import (
     LifecycleRecord,
     QuoteMode,
     QuoteRecord,
+    RevenueTierLedger,
     SiteModel,
     SizingGrid,
     SizingGridPoint,
+    TierAssignment,
     ValueStreamResult,
+    composition_tag,
     study_basis_label,
 )
 
@@ -234,6 +239,14 @@ class StreamRow:
     #: assigned in `_split` once the notes have been de-duplicated across every group. Empty when
     #: the record wrote no note against the stream. The row cites; the note carries the text.
     note_numbers: tuple[int, ...] = ()
+    #: The tier of this row's pounds and the evidence ids it rests on (WP-UW-05), from the record's
+    #: tier ledger. A label: it never changes ``annual_revenue_gbp`` or ``firmness``.
+    tier: TierAssignment | None = None
+
+    @property
+    def tier_tag(self) -> str:
+        """``[tier: ...; evidence: ...]``, printed immediately after the row's £ (WP-UW-05)."""
+        return self.tier.tag() if self.tier is not None else ""
 
     @property
     def figure_basis(self) -> str | None:
@@ -334,6 +347,16 @@ class ContractedMerchantSplit:
     stream_notes: tuple[StreamNote, ...] = ()
 
     @property
+    def floor_tier_tag(self) -> str:
+        """The tiers the floor total's pounds are in, with their ids (WP-UW-05)."""
+        return _rows_composition(self.floor)
+
+    @property
+    def upside_tier_tag(self) -> str:
+        """The tiers the upside total's pounds are in, with their ids (WP-UW-05)."""
+        return _rows_composition(self.upside)
+
+    @property
     def floor_value_measured(self) -> bool:
         """Whether ``floor_total_gbp`` totals measured revenues or unavailable stand-ins.
 
@@ -366,6 +389,13 @@ class BestCandidateStreamRow:
     firmness: str
     gate_status: str | None
     in_priced_floor: bool
+    #: The tier of this candidate figure (WP-UW-05): the stream's basis on the record's ledger,
+    #: capped at conditional when the figure is held out of the floor.
+    tier: TierAssignment | None = None
+
+    @property
+    def tier_tag(self) -> str:
+        return self.tier.tag() if self.tier is not None else ""
 
 
 @dataclass(frozen=True)
@@ -428,6 +458,16 @@ class BestCandidateView:
     held_out_streams: tuple[BestCandidateStreamRow, ...] = ()
 
     @property
+    def revenue_tier_tag(self) -> str:
+        """The tiers of the candidate's floor revenue, with their ids (WP-UW-05)."""
+        return composition_tag(
+            (r.tier, r.annual_revenue_gbp) for r in self.floor_streams if r.tier is not None
+        )
+
+    def _revenue(self, gbp: Callable[[float], str]) -> str:
+        return f"{gbp(self.annual_revenue_gbp)} {self.revenue_tier_tag}"
+
+    @property
     def covers_cost(self) -> bool | None:
         """Whether the measured floor covers the measured cost stack, or ``None`` if unknowable."""
         if self.annual_cost_total_gbp is None:
@@ -442,7 +482,7 @@ class BestCandidateView:
         """
         return (
             f"{BEST_CANDIDATE_HEADING}: the best of {self.confirmed_candidate_count} confirmed "
-            f"candidate(s) measured {gbp(self.annual_revenue_gbp)} a year on the priced floor, and "
+            f"candidate(s) measured {self._revenue(gbp)} a year on the priced floor, and "
             "no system is recommended on this record"
         )
 
@@ -455,7 +495,7 @@ class BestCandidateView:
         return (
             f"Every revenue below reads {gbp(0.0)} because this record reports NO CANDIDATE, not "
             "because the dispatch earned nothing. The sizing search measured this site at "
-            f"candidate sizes: its best confirmed candidate earned {gbp(self.annual_revenue_gbp)} "
+            f"candidate sizes: its best confirmed candidate earned {self._revenue(gbp)} "
             f"a year on the priced floor. Those figures are stated in full under "
             f"'{BEST_CANDIDATE_HEADING}', and they are candidate measurements, not a system on "
             "offer."
@@ -479,7 +519,7 @@ class BestCandidateView:
         if self.annual_cost_total_gbp is None or self.net_annual_gbp is None:
             return (
                 "We did model your site at a range of battery sizes, and value WAS calculated. The "
-                f"best size we tested would earn about {gbp(self.annual_revenue_gbp)} a year on "
+                f"best size we tested would earn about {self._revenue(gbp)} a year on "
                 "the revenue we would underwrite. We are still not proposing a system: the size "
                 "above is not an offer and it is not a recommendation. It is the best of "
                 f"{self.confirmed_candidate_count} sizes we tested, and the running costs it would "
@@ -498,7 +538,7 @@ class BestCandidateView:
         return (
             "We did model your site at a range of battery sizes, and value WAS calculated. The "
             f"best size we tested ({self.power_kw:g} kW for {self.duration_hours:g} hours) would "
-            f"earn about {gbp(self.annual_revenue_gbp)} a year on the revenue we would underwrite, "
+            f"earn about {self._revenue(gbp)} a year on the revenue we would underwrite, "
             f"and {verdict} the {gbp(self.annual_cost_total_gbp)} a year it would cost to run, "
             f"before the cost of the equipment itself: {gbp(self.net_annual_gbp)} a year. "
             f"{closing}The size above is the best of "
@@ -654,6 +694,12 @@ class StreamAssumptionRow:
     shared_notes: tuple[int, ...]
     #: Said instead of the statement list when the stream recorded none.
     statements_note: str
+    #: The tier of this stream's figure (WP-UW-05), the same assignment its register row carries.
+    tier: TierAssignment | None = None
+
+    @property
+    def tier_tag(self) -> str:
+        return self.tier.tag() if self.tier is not None else ""
 
 
 #: Said against a stream whose record cites no assumption key. It states the consequence rather
@@ -739,6 +785,7 @@ def _stream_assumptions(
                     approvals=tuple(text for text in own if _D57_TOKEN in text),
                     shared_notes=cited,
                     statements_note=_NO_STREAM_STATEMENTS,
+                    tier=row.tier,
                 )
             )
     return tuple(rows)
@@ -1189,6 +1236,271 @@ class ProvenanceView:
     created_at: datetime
 
 
+#: Why a record without a ledger reads as not assessed (WP-UW-05). Never inferred as evidenced.
+LEGACY_TIER_REASON = (
+    "this record was persisted before IC-12 3.3.0 and carries no revenue tier ledger, so no "
+    "evidence is taken as assessed"
+)
+
+
+#: Why a ledger that does not tag the record's own figures is set aside at render.
+MISMATCHED_TIER_REASON = (
+    "the tier ledger on this record does not tag the figures of its own optimisation result "
+    "(the result was replaced after the ledger was derived), so it is set aside and no evidence "
+    "is taken as assessed"
+)
+
+
+def tier_ledger(quote: QuoteRecord) -> RevenueTierLedger:
+    """The record's tier ledger, or a ``not_assessed`` one for a record that predates it.
+
+    A validated record cannot hold a ledger for another result (`QuoteRecord` refuses one), but
+    ``model_copy`` skips validation. A ledger that does not cover the result is never used to tag
+    it: every pound is then conditional, never tagged from another result's evidence.
+    """
+    ledger = quote.revenue_tiers
+    if ledger is None:
+        return RevenueTierLedger.not_assessed(quote.optimisation_result, LEGACY_TIER_REASON)
+    if ledger.coverage_problems(quote.optimisation_result):
+        return RevenueTierLedger.not_assessed(quote.optimisation_result, MISMATCHED_TIER_REASON)
+    return ledger
+
+
+def _rows_composition(rows: Iterable[StreamRow]) -> str:
+    return composition_tag((r.tier, r.annual_revenue_gbp) for r in rows if r.tier is not None)
+
+
+@dataclass(frozen=True)
+class RevenueTierRow:
+    """One figure of the revenue register with its tier, full evidence ids and reasons."""
+
+    stream: str
+    #: "Priced floor" / "Merchant upside" / "Excluded", the register's words.
+    counted_in: str
+    annual_revenue_gbp: float
+    tier: TierAssignment
+    #: Why the stream's evidence supports the tier it does (the ledger's stream basis).
+    reasons: tuple[str, ...]
+
+    @property
+    def tier_label(self) -> str:
+        return TIER_LABELS[self.tier.tier]
+
+    @property
+    def tier_tag(self) -> str:
+        return self.tier.tag()
+
+
+@dataclass(frozen=True)
+class RevenueTierTotal:
+    """The pounds of the register in one tier."""
+
+    tier_label: str
+    annual_revenue_gbp: float
+    streams: int
+    tier_tag: str
+
+
+@dataclass(frozen=True)
+class RevenueTierView:
+    """The "Revenue by tier" section (WP-UW-05, spec A6-03): every register figure, tiered.
+
+    Built from the split, so it lists exactly the figures the revenue register shows on this
+    quote mode (an indicative pack never cites unconsented gated upside here either).
+    """
+
+    heading: str
+    #: One sentence: who classified, on which policy, basis and date; or why nothing was assessed.
+    basis_sentence: str
+    #: What the three tiers mean, one sentence.
+    legend: str
+    assessed: bool
+    synthetic: bool
+    rows: tuple[RevenueTierRow, ...]
+    totals: tuple[RevenueTierTotal, ...]
+
+    @classmethod
+    def empty(cls) -> RevenueTierView:
+        return cls(
+            heading=REVENUE_TIER_HEADING,
+            basis_sentence="This view was built without a record, so no figure is tiered.",
+            legend=REVENUE_TIER_LEGEND,
+            assessed=False,
+            synthetic=False,
+            rows=(),
+            totals=(),
+        )
+
+
+REVENUE_TIER_HEADING = "Revenue by tier"
+REVENUE_TIER_LEGEND = (
+    "Every pound of revenue carries one of three tiers and the evidence id it rests on. "
+    "Firm/contracted: an executed contract with the paying counterparty is held, valid and "
+    "verified. Evidence-supported: third-party evidence (registrations, consents, a published or "
+    "counterparty rate with metered consumption) is held, valid and verified, but no contract "
+    "commits the payer. Conditional: anything else; the id names what is missing "
+    "(missing:STREAM/gap). A pound held out of the priced floor is conditional whatever the "
+    "evidence. The tier is a label: it changes no figure."
+)
+
+
+#: Introduces the tiers a note's restated figures carry (D-NEW-UW05-8).
+FIGURE_TIER_LEAD = "revenue tiers of the figures restated in this note:"
+#: A pound amount as engine prose spells it: "£40,000", "£40,000.00", "£-8,652.18".
+_PROSE_GBP = re.compile(r"£-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|£-?\d+(?:\.\d+)?")
+#: A pound amount followed by one of these is a rate, not a revenue figure.
+_RATE_AFTER = re.compile(r"\s*/\s*(?:k|M)?W(?:h)?\b")
+
+
+def _figure_keys(gbp: float) -> tuple[str, ...]:
+    """The spellings engine prose uses for ``gbp``: two decimals and whole pounds."""
+    if -0.5 < gbp < 0.5:
+        # A restated zero claims no revenue, and "£0" is too common in prose to attribute.
+        return ()
+    return (f"£{gbp:,.2f}", f"£{gbp:,.0f}")
+
+
+def figure_tier_index(
+    split: ContractedMerchantSplit,
+    best: BestCandidateView | None,
+    ledger: RevenueTierLedger | None = None,
+) -> dict[str, tuple[str, ...]]:
+    """Every revenue figure this view states, by its prose spellings, to the tag(s) it carries.
+
+    Engine prose (a stream's notes, the record's warnings) restates figures the engine computed,
+    verbatim and untagged. The record text is never edited, so a note that restates a figure is
+    followed by the tier of each figure it restates, looked up here (`with_figure_tiers`). Two
+    figures that print the same carry both tags: the lookup never chooses the stronger.
+    """
+    index: dict[str, list[str]] = {}
+
+    def add(gbp: float, tag: str) -> None:
+        for key in _figure_keys(gbp):
+            tags = index.setdefault(key, [])
+            if tag not in tags:
+                tags.append(tag)
+
+    for row in (*split.floor, *split.upside, *split.excluded):
+        if row.tier is not None:
+            add(row.annual_revenue_gbp, row.tier_tag)
+    # Every figure on the record, including a gated entry this pack does not cite as a row: a
+    # note may still restate it.
+    for line in ledger.lines if ledger is not None else ():
+        add(line.annual_revenue_gbp, line.tag())
+    add(split.floor_total_gbp, split.floor_tier_tag)
+    add(split.upside_total_gbp, split.upside_tier_tag)
+    if best is not None:
+        add(best.annual_revenue_gbp, best.revenue_tier_tag)
+        for c in (*best.floor_streams, *best.held_out_streams):
+            add(c.annual_revenue_gbp, c.tier_tag)
+    return {key: tuple(tags) for key, tags in index.items()}
+
+
+def with_figure_tiers(text: str, index: dict[str, tuple[str, ...]]) -> str:
+    """``text`` verbatim, followed by the tier of every revenue figure it restates, if any.
+
+    A figure already followed by its own tag, or followed by a rate unit (``/kWh``, ``/MW``), is
+    left alone. The record's text is unchanged; only the presentation gains the suffix.
+    """
+    found: list[str] = []
+    for m in _PROSE_GBP.finditer(text):
+        token = m.group(0)
+        after = text[m.end() :]
+        if _RATE_AFTER.match(after) or after.lstrip().startswith(("[tier:", "[tiers:")):
+            continue
+        tags = index.get(token)
+        if tags:
+            entry = f"{token} {' '.join(tags)}"
+            if entry not in found:
+                found.append(entry)
+    if not found:
+        return text
+    return f"{text} ({FIGURE_TIER_LEAD} {'; '.join(found)})"
+
+
+def _tier_the_prose(
+    split: ContractedMerchantSplit,
+    rows: tuple[StreamAssumptionRow, ...],
+    warnings: Iterable[str],
+    index: dict[str, tuple[str, ...]],
+) -> tuple[ContractedMerchantSplit, tuple[StreamAssumptionRow, ...], tuple[str, ...]]:
+    """The notes, the per-stream statements and the warnings, each with `with_figure_tiers`.
+
+    Applied after the register is built, because the register cites notes by their exact text.
+    """
+
+    def tag(text: str) -> str:
+        return with_figure_tiers(text, index)
+
+    notes = tuple(replace(n, text=tag(n.text)) for n in split.stream_notes)
+    tiered_rows = tuple(
+        replace(
+            r,
+            statements=tuple(tag(t) for t in r.statements),
+            approvals=tuple(tag(t) for t in r.approvals),
+        )
+        for r in rows
+    )
+    return replace(split, stream_notes=notes), tiered_rows, tuple(tag(w) for w in warnings)
+
+
+def _revenue_tiers(quote: QuoteRecord, split: ContractedMerchantSplit) -> RevenueTierView:
+    ledger = tier_ledger(quote)
+    rows = [
+        RevenueTierRow(
+            stream=row.stream,
+            counted_in=counted,
+            annual_revenue_gbp=row.annual_revenue_gbp,
+            tier=row.tier,
+            reasons=ledger.basis_for(row.stream).reasons,
+        )
+        for group, counted in (
+            (split.floor, _COUNTED_IN_FLOOR),
+            (split.upside, _COUNTED_IN_UPSIDE),
+            (split.excluded, _COUNTED_IN_EXCLUDED),
+        )
+        for row in group
+        if row.tier is not None
+    ]
+    totals = []
+    for tier in TIER_ORDER:
+        members = [r for r in rows if r.tier.tier is tier]
+        if not members:
+            continue
+        totals.append(
+            RevenueTierTotal(
+                tier_label=TIER_LABELS[tier],
+                annual_revenue_gbp=round(sum(r.annual_revenue_gbp for r in members), 2),
+                streams=len(members),
+                tier_tag=composition_tag((r.tier, r.annual_revenue_gbp) for r in members),
+            )
+        )
+    if ledger.assessment == "evidence_assessed":
+        sentence = (
+            f"Classified by {ledger.classifier} {ledger.classifier_version} (policy "
+            f"{ledger.policy_hash}) on the IC-4 evidence {ledger.basis_id} held as of "
+            f"{ledger.as_of}."
+        )
+        if ledger.admits_synthetic:
+            sentence += (
+                " This run admitted SYNTHETIC TEST FIXTURES in place of evidence, so no tier on "
+                "it is evidenced."
+            )
+    else:
+        sentence = (
+            f"No evidence was assessed: {ledger.not_assessed_reason}. Every pound is conditional."
+        )
+    return RevenueTierView(
+        heading=REVENUE_TIER_HEADING,
+        basis_sentence=sentence,
+        legend=REVENUE_TIER_LEGEND,
+        assessed=ledger.assessment == "evidence_assessed",
+        synthetic=ledger.admits_synthetic,
+        rows=tuple(rows),
+        totals=tuple(totals),
+    )
+
+
 @dataclass(frozen=True)
 class OutputViewModel:
     """Everything the three artifacts render, extracted once from a single run record."""
@@ -1264,6 +1576,8 @@ class OutputViewModel:
     #: value, decommissioning and replacements, construction / IDC and indexation — straight off
     #: `FinancialCase.lifecycle`. ``None`` when the record has no financial case (or predates it).
     lifecycle: LifecycleRecord | None = None
+    #: WP-UW-05: every register figure with its tier and full evidence ids ("Revenue by tier").
+    revenue_tiers: RevenueTierView = field(default_factory=RevenueTierView.empty)
 
 
 def _study_basis_label(note: str | None) -> str | None:
@@ -1351,8 +1665,18 @@ def detect_study_basis(quote: QuoteRecord) -> StudyBasisView:
     return StudyBasisView(present=True, label=label, note=note, basis_id=basis_id)
 
 
-def _stream_row(v: ValueStreamResult) -> StreamRow:
+#: Why a row built without its record's ledger is tiered as not assessed.
+_NO_LEDGER_REASON = (
+    "this row was built without its record's tier ledger, so no evidence is taken as assessed"
+)
+
+
+def _stream_row(v: ValueStreamResult, ledger: RevenueTierLedger | None = None) -> StreamRow:
+    """One stream's row. Without a ledger it is still tagged: not assessed, never upgraded."""
+    if ledger is None:
+        ledger = RevenueTierLedger.not_assessed(None, _NO_LEDGER_REASON)
     return StreamRow(
+        tier=ledger.assign(v.stream, v.firmness),
         stream=v.stream.value,
         annual_revenue_gbp=v.annual_revenue_gbp,
         firmness=v.firmness.value,
@@ -1419,22 +1743,23 @@ def _split(quote: QuoteRecord) -> ContractedMerchantSplit:
         return ContractedMerchantSplit(
             floor=(), upside=(), excluded=(), floor_total_gbp=0.0, upside_total_gbp=0.0
         )
+    ledger = tier_ledger(quote)
 
     floor: list[StreamRow] = []
     upside: list[StreamRow] = []
     excluded: list[StreamRow] = []
     for v in result.value_streams:
         if v.firmness in _FLOOR_FIRMNESS:
-            floor.append(_stream_row(v))
+            floor.append(_stream_row(v, ledger))
         elif v.firmness == Firmness.EXCLUDED:
-            excluded.append(_stream_row(v))
+            excluded.append(_stream_row(v, ledger))
         else:  # conditional value streams are merchant upside, not the priced floor
-            upside.append(_stream_row(v))
+            upside.append(_stream_row(v, ledger))
     # A consented gated stream is cited in every mode; an unconsented one only on the firm
     # (underwritten+) pack (System Brief). Excluded entries carry no priced revenue anyway.
     cites_unconsented_gated = quote.quote_mode in _GATED_CITING_MODES
     upside.extend(
-        _stream_row(v)
+        _stream_row(v, ledger)
         for v in result.gated_upside
         if v.consent_status == "given" or cites_unconsented_gated
     )
@@ -1457,7 +1782,7 @@ def _split(quote: QuoteRecord) -> ContractedMerchantSplit:
 
 
 def _best_candidate_streams(
-    point: SizingGridPoint,
+    point: SizingGridPoint, ledger: RevenueTierLedger
 ) -> tuple[tuple[BestCandidateStreamRow, ...], tuple[BestCandidateStreamRow, ...]]:
     """The candidate's per-stream figures, split into priced floor and held out.
 
@@ -1473,6 +1798,7 @@ def _best_candidate_streams(
             firmness=v.firmness,
             gate_status=v.gate_status,
             in_priced_floor=v.in_priced_floor,
+            tier=ledger.assign(v.stream, v.firmness),
         )
         for v in point.revenue_streams
     ]
@@ -1521,7 +1847,7 @@ def _best_candidate(quote: QuoteRecord) -> BestCandidateView | None:
     dispatch_cost = best.annual_dispatch_cost_gbp
     cost_total = None if opex is None or dispatch_cost is None else round(opex + dispatch_cost, 2)
     net = None if cost_total is None else round(floor_gbp - cost_total, 2)
-    floor_streams, held_out = _best_candidate_streams(best)
+    floor_streams, held_out = _best_candidate_streams(best, tier_ledger(quote))
     return BestCandidateView(
         power_kw=best.power_kw,
         duration_hours=best.duration_hours,
@@ -2605,6 +2931,17 @@ def build_view_model(
         for s in quote.scenario_sensitivities
     )
 
+    # WP-UW-05 (D-NEW-UW05-8): engine prose that restates a revenue figure is followed by that
+    # figure's tier. Done after the register is built, which cites notes by their exact text.
+    best_candidate = _best_candidate(quote)
+    stream_assumptions, split_for_register = _stream_assumptions(split, assumption_sources), split
+    split, stream_assumptions, tiered_warnings = _tier_the_prose(
+        split_for_register,
+        stream_assumptions,
+        warnings,
+        figure_tier_index(split_for_register, best_candidate, tier_ledger(quote)),
+    )
+
     return OutputViewModel(
         bankable=bankable,
         bankable_status=bankable_status,
@@ -2630,17 +2967,18 @@ def build_view_model(
         assumptions_page=_assumptions_page(quote, site, assumption_sources, basis),
         # The locally-extended list: quote.warnings plus the presentation-layer downgrades
         # (missing P50/P90/DSCR deliverables; missing assumption-version stamp — F-010).
-        warnings=tuple(warnings),
+        warnings=tiered_warnings,
         study_basis=basis.present,
         study_basis_note=basis.note,
         study_basis_label=basis.label,
         study_basis_id=basis.basis_id,
-        best_candidate=_best_candidate(quote),
+        best_candidate=best_candidate,
         # D59: the per-stream register and the methodology view, built here for the same reason the
         # assumptions page is: one set of rows, four artifacts, no drift.
-        stream_assumptions=_stream_assumptions(split, assumption_sources),
+        stream_assumptions=stream_assumptions,
         methodology=_methodology(quote),
         lifecycle=quote.financial_case.lifecycle if quote.financial_case is not None else None,
+        revenue_tiers=_revenue_tiers(quote, split_for_register),
     )
 
 
@@ -2674,5 +3012,13 @@ __all__ = [
     "BillSavingsView",
     "ProvenanceView",
     "OutputViewModel",
+    "REVENUE_TIER_HEADING",
+    "RevenueTierRow",
+    "RevenueTierTotal",
+    "RevenueTierView",
     "build_view_model",
+    "tier_ledger",
+    "FIGURE_TIER_LEAD",
+    "figure_tier_index",
+    "with_figure_tiers",
 ]

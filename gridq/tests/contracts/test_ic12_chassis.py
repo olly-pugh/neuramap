@@ -1,15 +1,17 @@
-"""IC-12 (NEW-IC-12): the GridQ chassis, now at 3.2.0, release ``gridq_chassis_v3`` (WP-UW-07).
+"""IC-12 (NEW-IC-12): the GridQ chassis, now at 3.3.0, release ``gridq_chassis_v3`` (WP-UW-07).
 
 Conformance for the three chassis models, `SiteModel`, `OptimisationResult` and `QuoteRecord`:
 
-1. the committed 3.2.0 schemas match the models, and the 1.0.0, 2.0.0, 2.1.0, 3.0.0 and 3.1.0
-   schemas are archived by hash;
+1. the committed 3.3.0 schemas match the models, and the 1.0.0, 2.0.0, 2.1.0, 3.0.0, 3.1.0 and
+   3.2.0 schemas are archived by hash;
 2. 2.0.0 is 1.0.0 plus a stated set of optional members and nothing else; 2.1.0 (WP-UW-03, D79)
    is 2.0.0 plus a stated set of optional members and two stated descriptions; 3.0.0 (WP-UW-07,
    rendered on 2.1.0) is 2.1.0 plus a stated set of members, of which exactly two (the tariff
    basis and provenance) are required; 3.1.0 (WP-UW-17, D128 to D132) is 3.0.0 plus a stated set
    of optional members and nothing else; 3.2.0 (WP-SIZE-02, D178) is 3.1.0 plus the
-   optional constraint-library stamp on `OptimisationResult` and nothing else;
+   optional constraint-library stamp on `OptimisationResult` and nothing else; 3.3.0 (WP-UW-05,
+   D-NEW-UW05-2, D-NEW-UW05-10) is 3.2.0 plus the one optional `QuoteRecord.revenue_tiers` member
+   and its four definitions;
 3. **no identity moves except by the stated basis**: a 1.0.0 instance dumps to its 1.0.0 bytes,
    pinned by hashes minted at the ``gridq_clean_baseline`` tag; at 3.0.0 every committed site
    carries its basis and provenance, and with exactly those stripped it hashes to the same pin,
@@ -116,16 +118,24 @@ def _link(supports: str, index: int = 0) -> EvidenceLink:
 # ------------------------------------------------------------------ 1. version and schemas
 
 
-def test_the_chassis_is_ic12_at_3_2_0() -> None:
+def test_the_chassis_is_ic12_at_3_3_0() -> None:
     assert chassis.CONTRACT_ID == "IC-12"
-    assert chassis.CONTRACT_VERSION == "3.2.0"
-    assert chassis.SUPPORTED_VERSIONS == ("1.0.0", "2.0.0", "2.1.0", "3.0.0", "3.1.0", "3.2.0")
+    assert chassis.CONTRACT_VERSION == "3.3.0"
+    assert chassis.SUPPORTED_VERSIONS == (
+        "1.0.0",
+        "2.0.0",
+        "2.1.0",
+        "3.0.0",
+        "3.1.0",
+        "3.2.0",
+        "3.3.0",
+    )
     assert chassis.SUPPORTED_VERSIONS[-1] == chassis.CONTRACT_VERSION
-    assert chassis.GIT_TAG == "contracts/ic12-chassis/v3.2.0"
+    assert chassis.GIT_TAG == "contracts/ic12-chassis/v3.3.0"
     assert chassis.RELEASE == "gridq_chassis_v3"
     assert [m for _, m in chassis.FROZEN_MODELS] == [SiteModel, OptimisationResult, QuoteRecord]
     live = {(stem, version) for stem, _, version in cli.FROZEN}
-    assert {(stem, "3.2.0") for stem in STEMS} <= live
+    assert {(stem, "3.3.0") for stem in STEMS} <= live
 
 
 def test_the_contract_version_is_not_the_instance_schema_version() -> None:
@@ -138,7 +148,8 @@ def test_check_covers_the_three_chassis_schemas(capsys: pytest.CaptureFixture[st
     assert cli.main(["--check"]) == 0
     out = capsys.readouterr().out
     for stem in STEMS:
-        assert f"ok    {stem}.v3.2.0.schema.json" in out
+        assert f"ok    {stem}.v3.3.0.schema.json" in out
+        assert f"ok    {stem}.v3.2.0.schema.json (archived, sha256 pinned)" in out
         assert f"ok    {stem}.v3.1.0.schema.json (archived, sha256 pinned)" in out
         assert f"ok    {stem}.v3.0.0.schema.json (archived, sha256 pinned)" in out
         assert f"ok    {stem}.v2.1.0.schema.json (archived, sha256 pinned)" in out
@@ -158,7 +169,7 @@ def test_a_chassis_model_that_drifts_fails_check(
     )
     monkeypatch.setattr(cli, "FROZEN", drifted)
     assert cli.main(["--check"]) == 1
-    assert "DRIFT: SiteModelPlusOne no longer matches ic12_site_model.v3.2.0" in (
+    assert "DRIFT: SiteModelPlusOne no longer matches ic12_site_model.v3.3.0" in (
         capsys.readouterr().out
     )
 
@@ -230,7 +241,7 @@ def test_the_references_are_the_contracts_own_types_by_the_1x_range() -> None:
     """The chassis embeds IC-1 and IC-4 references as frozen there, not copies of them."""
     from gridq.contracts._base import VERSION_1X_PATTERN
 
-    versions = ("2.0.0", "2.1.0", "3.0.0", "3.1.0", "3.2.0")
+    versions = ("2.0.0", "2.1.0", "3.0.0", "3.1.0", "3.2.0", "3.3.0")
     for stem, version in ((s, v) for s in STEMS for v in versions):
         defs = _schema(stem, version)["$defs"]
         assert defs["ConnectionAgreementRef"]["properties"]["contract"]["const"] == "IC-1"
@@ -563,6 +574,65 @@ def test_a_3_1_0_reader_refuses_a_payload_that_sets_the_3_2_0_stamp() -> None:
     embedded = _schema("ic12_quote_record", "3.1.0")["$defs"]["OptimisationResult"]
     assert embedded["additionalProperties"] is False
     assert "constraint_library" not in embedded["properties"]
+
+
+# ------------------------------------------------------------------ 2f. the 3.2.0 -> 3.3.0 delta
+
+#: Everything 3.3.0 adds to 3.2.0 (WP-UW-05, spec A6-03, D-NEW-UW05-2, D-NEW-UW05-10): one
+#: optional top-level `QuoteRecord` member, the revenue tier ledger, and the four definitions it is
+#: built from. No definition grew, no description was reworded and no existing member changed.
+DELTA_V330: dict[str, dict[str, Any]] = {
+    "ic12_site_model": {"defs": set(), "members": set()},
+    "ic12_optimisation_result": {"defs": set(), "members": set()},
+    "ic12_quote_record": {
+        "defs": {"RevenueTier", "RevenueTierLedger", "RevenueTierLine", "StreamTierBasis"},
+        "members": {"revenue_tiers"},
+    },
+}
+
+
+@pytest.mark.parametrize("stem", STEMS)
+def test_3_3_0_is_3_2_0_plus_the_stated_optional_members(stem: str) -> None:
+    old, new, delta = _schema(stem, "3.2.0"), _schema(stem, "3.3.0"), DELTA_V330[stem]
+    if not (delta["defs"] or delta["members"]):
+        assert schema_bytes(stem, "3.3.0") == schema_bytes(stem, "3.2.0")
+        return
+    moved = {k for k in set(old) | set(new) if old.get(k) != new.get(k)}
+    assert moved == {"$defs", "properties"}, moved
+    assert new.get("required") == old.get("required")
+    assert set(new["properties"]) - set(old["properties"]) == delta["members"]
+    for name, prop in old["properties"].items():
+        assert new["properties"][name] == prop, name
+    for name in delta["members"]:
+        added = new["properties"][name]
+        assert added["default"] is None, name
+        assert {"type": "null"} in added["anyOf"], name
+    assert set(old["$defs"]) <= set(new["$defs"])
+    assert set(new["$defs"]) - set(old["$defs"]) == delta["defs"]
+    for name, definition in old["$defs"].items():
+        assert new["$defs"][name] == definition, name
+
+
+def test_a_3_2_0_reader_refuses_a_payload_that_sets_a_3_3_0_member() -> None:
+    """`QuoteRecord` was closed at 3.2.0, so a 3.2.0 reader cannot misread a tiered record."""
+    old = _schema("ic12_quote_record", "3.2.0")
+    assert old["additionalProperties"] is False
+    assert not DELTA_V330["ic12_quote_record"]["members"] & set(old["properties"])
+
+
+def test_3_3_0_quote_record_carries_both_the_3_2_0_stamp_and_the_ledger() -> None:
+    """D-NEW-UW05-10: the 3.3.0 quote schema composes WP-SIZE-02's constraint-library stamp
+    (through the embedded result, unchanged from 3.2.0) with WP-UW-05's ledger."""
+    quote = _schema("ic12_quote_record", "3.3.0")
+    assert "revenue_tiers" in quote["properties"]
+    assert "constraint_library" in quote["$defs"]["OptimisationResult"]["properties"]
+    assert (
+        quote["$defs"]["ConstraintLibraryRef"]
+        == _schema("ic12_quote_record", "3.2.0")["$defs"]["ConstraintLibraryRef"]
+    )
+    assert schema_bytes("ic12_optimisation_result", "3.3.0") == schema_bytes(
+        "ic12_optimisation_result", "3.2.0"
+    )
 
 
 # ------------------------------------------------------------------ 3. no existing identity moves

@@ -211,6 +211,8 @@ table.data tr.is-feasible td:first-child { box-shadow: inset 3px 0 0 var(--ok); 
   font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase;
   border: 1px solid transparent; white-space: nowrap; }
 .badge .dot { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: currentColor; opacity: 0.9; }
+.tier-tag { font-size: 0.72em; font-weight: 400; opacity: 0.8; white-space: normal; }
+.badge .tier-tag { text-transform: none; letter-spacing: 0; }
 .badge-firm { background: var(--ok-wash); color: var(--ok); border-color: var(--ok-line); }
 .badge-gated { background: var(--gated-wash); color: var(--gated); border-color: var(--line-strong); }
 .badge-indicative { background: var(--warn-wash); color: var(--warn); border-color: var(--warn); }

@@ -3,6 +3,43 @@
 All meaningful changes to this project. Newest first. Dates are ISO (YYYY-MM-DD).
 (Canonical location; the former top-level `CHANGELOG.md` now points here.)
 
+## 2026-11-30 — WP-UW-05: three-tier revenue classification (`revenue_tier_classifier`, IC-12 3.3.0)
+
+- **Ported to NeuraMap** from NeuraEnergy/uk `8ba8801` (`roadmap/wp-uw05-tiers`, built on `71a3a49`),
+  where it was released as IC-12 3.2.0. WP-SIZE-02 holds 3.2.0 here, so the ledger is **IC-12 3.3.0**,
+  an additive minor of 3.2.0 whose quote schema carries both the constraint-library stamp and the tier
+  ledger; the three `v3.2.0` files are archived and pinned (D-NEW-UW05-10). Tag
+  `contracts/ic12-chassis/v3.3.0`.
+
+- **Release `revenue_tier_classifier` 1.0.0** (`gridq.underwriting.tiers`, in the
+  `underwriting_basis_v1` plug-in; spec A6-03). Every pound on a result is tagged firm/contracted,
+  evidence-supported or conditional, with its evidence ids: IC-4 content hashes when held,
+  `missing:<STREAM>/<gap>` when not. A market stream takes the gate verdict (firm/contracted only on
+  a relied-on contract, service agreement or connection agreement); a bill-side stream needs its rate
+  and its metered consumption; a figure outside the priced floor is conditional whatever the evidence.
+  A label only: no pound, firmness or identity moves (D-NEW-UW05-1 to -6).
+- **IC-12 3.2.0 → 3.3.0, additive.** `QuoteRecord.revenue_tiers` (`RevenueTierLedger`), checked to tag
+  exactly the result's figures. `SiteModel` and `OptimisationResult` are byte-identical to 3.2.0; the
+  three `v3.2.0` files are archived and pinned by SHA-256 (`__main__.ARCHIVED`, `TAGGED_IC12_V3_2_0`)
+  (D-NEW-UW05-2, D-NEW-UW05-10).
+- **CORE runs** carry a `not_assessed` ledger (every pound conditional on
+  `missing:<STREAM>/evidence_not_assessed`); a record from before 3.3.0, or one whose ledger does not
+  tag its own result, renders the same way (D-NEW-UW05-3).
+- **Every renderer tags every revenue figure**: memo, proposal, HTML report (incl. charts), consulting
+  report, the app's run screens, illustrative-upside screen and status bar, and the pre-diligence
+  portfolio study packs; each pack gains a "Revenue by tier" register. Engine prose is kept verbatim and
+  followed by the tiers of the figures it restates (D-NEW-UW05-7, -8). The forecast floor note in
+  `app/demo.py` and `optimisation/engine.py` no longer restates the WHOLESALE_P415 pound (its tier is
+  on the stream row).
+- **Acceptance tests:** `tests/test_revenue_tier_classifier.py` (classifier, DNO flex conditional until
+  contracted) and `tests/test_revenue_tiers_every_renderer.py` (an AST scan of every renderer plus a
+  byte check of every artefact; D-NEW-UW05-9). Two output-test fixtures that swap a record's result now
+  drop its ledger; the sizing-grid tests read the measured floor with its tier tag before "/yr".
+- **Provenance claim:** the per-tier subtotals (register and total tags) are a render-time sum, so
+  `RECOMPUTED_AT_RENDER` names them (`viewmodel._revenue_tiers`, `composition_tag`). The B001
+  citation of the lender-terms call site moved to `quotes/pipeline.py:579` (findings register triage
+  and finance evidence).
+
 ## 2026-11-27 — WP-SIZE-11: compute envelopes as conditional resources (`constraint_library.compute`)
 
 - **Releases `conditional_compute_resource`** (spec B8-03: envelopes enter A5/B2 "as conditional

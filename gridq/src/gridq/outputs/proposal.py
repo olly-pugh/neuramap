@@ -353,7 +353,7 @@ def _value_today(vm: OutputViewModel) -> str:
     else:
         parts.append(
             "**Contracted value (counted in your case): "
-            + fmt.gbp(split.floor_total_gbp)
+            + f"{fmt.gbp(split.floor_total_gbp)} {split.floor_tier_tag}"
             + " / year.**"
         )
         if split.floor:
@@ -377,7 +377,9 @@ def _value_today(vm: OutputViewModel) -> str:
     elif split.upside:
         upside_streams = _stream_names(split.upside)
         parts.append(
-            "**Potential upside (not promised): " + fmt.gbp(split.upside_total_gbp) + " / year.** "
+            "**Potential upside (not promised): "
+            + f"{fmt.gbp(split.upside_total_gbp)} {split.upside_tier_tag}"
+            + " / year.** "
             f"Conditional / market-dependent streams ({upside_streams}) could add value once their "
             "unlock conditions are met. They are deliberately kept out of your headline."
         )

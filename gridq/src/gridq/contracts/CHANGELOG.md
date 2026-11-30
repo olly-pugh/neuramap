@@ -12,9 +12,42 @@ complete WP-EDGE-01 (`roadmap/wp-edge01-ic5`) and WP-SITE-07 (`roadmap/wp-site07
 merges. The IC-12 `v3.0.0` tag is annotated and sits on the integration commit on
 `roadmap/p1-foundations` that renders 3.0.0 over 2.1.0, and the IC-12 `v3.1.0` tag on the
 integration merge of WP-UW-17, and the IC-12 `v3.2.0` tag on the integration merge of WP-SIZE-02.
+In NeuraMap the IC-12 `v3.3.0` tag is annotated and sits on the commit that ports WP-UW-05 onto
+`neura/wp-uw05` (the first contract tag pushed to this repository).
 The IC-14 `v1.0.0` tag is annotated and sits on the commit that completes WP-TEL-01 on branch
 `roadmap/wp-tel01-ic14`, not on the merge. With IC-12's `v2.0.0`, `v2.1.0`, `v3.0.0`, `v3.1.0` and
-`v3.2.0`, twenty-one contract tags exist in all.
+`v3.2.0`, twenty-one contract tags exist in all in NeuraEnergy/uk; `v3.3.0` is the twenty-second.
+
+## 2026-11-30: IC-12 chassis 3.3.0, an additive minor of 3.2.0 (WP-UW-05, Olly; D-NEW-UW05-2, D-NEW-UW05-10; branch `neura/wp-uw05`)
+
+IC-1, IC-2, IC-3, IC-4, IC-5, IC-9, IC-11, IC-13, IC-14 and IC-15 are unchanged; no schema file of
+theirs changed.
+
+- **IC-12 3.3.0.** Tag `contracts/ic12-chassis/v3.3.0`, annotated, on the commit that ports
+  WP-UW-05 (NeuraEnergy/uk `8ba8801`, where it was built as 3.2.0 on `roadmap/wp-uw05-tiers`, a
+  branch cut before WP-SIZE-02 took 3.2.0). Release name unchanged, `gridq_chassis_v3`.
+  - **Why:** WP-UW-05 (spec A6-03) tags every pound firm/contracted, evidence-supported or
+    conditional with its IC-4 evidence id, and records the tiers on the `QuoteRecord` so every
+    renderer reads them from the record. `--check` reported `QuoteRecord` drifting from
+    `ic12_quote_record.v3.2.0.schema.json`; this release versions that change.
+  - **Archived:** the three `v3.2.0` files (WP-SIZE-02's release), byte for byte, pinned by SHA-256
+    in `__main__.ARCHIVED` and `TAGGED_IC12_V3_2_0`. No archived file was edited.
+  - **`SiteModel` and `OptimisationResult`:** unchanged; their `v3.3.0` files equal the `v3.2.0`
+    files byte for byte (the result keeps WP-SIZE-02's optional `constraint_library` stamp).
+  - **`QuoteRecord`, added, optional, defaulting to `null`:** `revenue_tiers`
+    (`RevenueTierLedger`: classifier, policy hash, assessment, basis, one `StreamTierBasis` per
+    catalogue stream and one `RevenueTierLine` per figure on the result). Four new definitions
+    (`RevenueTier`, `RevenueTierLedger`, `RevenueTierLine`, `StreamTierBasis`; `DELTA_V330`). The
+    3.3.0 quote schema is the 3.2.0 quote schema plus exactly this member and these definitions,
+    so it carries both WP-SIZE-02's `ConstraintLibraryRef` (through the embedded result) and
+    WP-UW-05's ledger (D-NEW-UW05-10). No description was reworded; no existing member, type,
+    `required` list or definition changed.
+  - **Compatibility:** every 3.2.0 instance is a valid 3.3.0 instance, same bytes. The member is
+    dropped from the canonical dump while unset and is not part of `input_hash`, so no
+    `quote_id` moves. A 3.2.0 reader refuses a record that carries tiers (`QuoteRecord` is closed).
+  - **Conformance:** `tests/contracts/test_ic12_chassis.py::test_3_3_0_is_3_2_0_plus_the_stated_optional_members`
+    pins the delta exactly; `::test_a_3_2_0_reader_refuses_a_payload_that_sets_a_3_3_0_member`
+    states the down-level behaviour.
 
 ## 2026-11-26: IC-12 chassis 3.2.0, an additive minor of 3.1.0 (WP-SIZE-02, Olly; D178; branch `roadmap/wp-size02-library`)
 

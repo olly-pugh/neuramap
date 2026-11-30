@@ -1364,4 +1364,12 @@ Append-only. One entry per work session, newest at the bottom. Append via `gridq
 - **Remaining tasks:** Person-only: AWAIT-19 (fidelity to ThermaFlex's own comfort/cost mode, Karim / GridQ Ltd); model mismatch and sensor noise (WP-THERM-08); IC-11 late-receipt reason and revocation message (next IC-11 version, WP-THERM-12); event record on the wire (WP-THERM-07).
 - **Warnings for next person:** Fixtures are SYNTHETIC. Residual: a fault of a kept unit during a switch_off lockout is outside the guarantee. Run the controller mutation module only through serial.py.
 
+### 2026-11-26 20:01 — Olly
+- **Summary:** WP-UW-05 three-tier revenue classification: revenue_tier_classifier 1.0.0 in the underwriting_basis_v1 plug-in tags every pound firm/contracted, evidence-supported or conditional with its evidence ids; ledger on QuoteRecord (IC-12 3.1.0 -> 3.2.0, additive); every renderer tags every revenue figure; DNO flex conditional until its contract evidence is held.
+- **Files changed:** src/gridq/schemas/revenue_tiers.py, src/gridq/underwriting/tiers.py, schemas/quote.py+chassis.py, contracts (3.2.0 schemas, archive), quotes/{pipeline,assembly,disclosures}.py, outputs/*, app/*, portfolio_requirements/{site_report,generate}.py, provenance/claims.py, docs/decisions.md, docs/changelog.md, CLAUDE.md
+- **Tests run:** fast tier 5747 passed / 115 skipped; tests/test_revenue_tier_classifier.py + tests/test_revenue_tiers_every_renderer.py green; ruff, ruff format --check, mypy, contracts --check green
+- **Remaining tasks:** integrator: renumber D-NEW-UW05-1..9, create tag contracts/ic12-chassis/v3.2.0 at the merge, update atlas roadmap WP-UW-05 + Build Map
+  - [NeuraMap port, 2026-11-30: released as IC-12 3.3.0 over WP-SIZE-02's 3.2.0; the v3.2.0 tag is not created for UW-05. See the 2026-11-30 entry.]
+- **Warnings for next person:** Pre-diligence portfolio study figures are tagged conditional (evidence_not_assessed); no evidence was invented. A record whose ledger does not cover its result is refused at load; tests swapping optimisation_result via model_copy must drop revenue_tiers.
+
 <!-- HANDOFF_ENTRIES:END -->

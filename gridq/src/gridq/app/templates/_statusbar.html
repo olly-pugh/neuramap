@@ -76,8 +76,8 @@
     {% endif %}
 
     <span class="sep">·</span>
-    <span class="badge badge-firm" title="Priced floor: firm + contracted revenue only.">FIRM {{ fmt_gbp_compact(vm.split.floor_total_gbp) }}/yr</span>
-    <span class="badge badge-gated" title="Gated upside: conditional / gated streams - never in the priced floor.">GATED +{{ fmt_gbp_compact(vm.split.upside_total_gbp) }}/yr</span>
+    <span class="badge badge-firm" title="Priced floor: firm + contracted revenue only.">FIRM {{ fmt_gbp_compact(vm.split.floor_total_gbp) }} <span class="tier-tag">{{ vm.split.floor_tier_tag }}</span>/yr</span>
+    <span class="badge badge-gated" title="Gated upside: conditional / gated streams - never in the priced floor.">GATED +{{ fmt_gbp_compact(vm.split.upside_total_gbp) }} <span class="tier-tag">{{ vm.split.upside_tier_tag }}</span>/yr</span>
 
     <span class="sep">·</span>
     <span class="muted">Data tier <code>{{ vm.data_tier }}</code></span>

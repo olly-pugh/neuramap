@@ -14,6 +14,7 @@ no arithmetic (see tests/test_outputs_no_arithmetic_in_html.py).
 from __future__ import annotations
 
 from datetime import date, datetime
+from html import escape as _html_escape
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # the view model imports nothing from here, so this stays one-way
@@ -21,6 +22,7 @@ if TYPE_CHECKING:  # the view model imports nothing from here, so this stays one
         AssumptionPageRow,
         AssumptionsPageView,
         MethodologyView,
+        RevenueTierView,
         StreamAssumptionRow,
         StreamNote,
     )
@@ -73,6 +75,17 @@ def gbp(value: float) -> str:
     """Whole-pounds-and-pence sterling with thousands separators; sign kept outside the £."""
     sign = "-" if value < 0 else ""
     return f"{sign}£{abs(value):,.2f}"
+
+
+def tier_span(tag: str) -> str:
+    """A revenue tier tag (WP-UW-05) as the HTML artifacts print it, right after the figure.
+
+    Escaped here so every HTML surface prints the same bytes. An empty tag prints nothing, which
+    the every-renderer test catches as an untiered figure.
+    """
+    if not tag:
+        return ""
+    return f' <span class="tier-tag">{_html_escape(tag)}</span>'
 
 
 def gbp_compact(value: float) -> str:
@@ -427,7 +440,8 @@ def stream_assumptions_markdown(rows: tuple[StreamAssumptionRow, ...]) -> str:
         parts.append(
             "\n".join(
                 [
-                    f"- **Annual revenue on the record:** {gbp(row.annual_revenue_gbp)}",
+                    f"- **Annual revenue on the record:** {gbp(row.annual_revenue_gbp)} "
+                    f"{row.tier_tag}",
                     f"- **Counted in:** {row.counted_in}",
                     f"- **Firmness:** {titleise(row.firmness)}",
                     f"- **Gate on the record:** {row.gate_status}",
@@ -485,6 +499,35 @@ _STREAM_NOTES_LEAD_MD = (
     "the stream and declined it, a permission may have held it out, or no dispatch may have been "
     "solved to measure it at all, and the note says which."
 )
+
+
+def revenue_tiers_markdown(view: RevenueTierView) -> str:
+    """The "Revenue by tier" section (WP-UW-05): every register figure, its tier and full ids."""
+    parts = [f"## {view.heading}", view.basis_sentence, view.legend]
+    if not view.rows:
+        parts.append("_No revenue figure on this record to tier._")
+        return "\n\n".join(parts)
+    if view.totals:
+        lines = ["| Tier | Annual revenue | Streams |", "|:--|---:|---:|"]
+        for t in view.totals:
+            lines.append(
+                f"| {t.tier_label} | {gbp(t.annual_revenue_gbp)} {_pipe_safe(t.tier_tag)} | "
+                f"{t.streams} |"
+            )
+        parts.append("\n".join(lines))
+    lines = [
+        "| Stream | Counted in | Annual revenue | Tier | Evidence ids | Why |",
+        "|:--|:--|---:|:--|:--|:--|",
+    ]
+    for r in view.rows:
+        ids = "<br>".join(r.tier.evidence_ids)
+        lines.append(
+            f"| {stream_label(r.stream)} | {r.counted_in} | "
+            f"{gbp(r.annual_revenue_gbp)} {_pipe_safe(r.tier_tag)} | {r.tier_label} | "
+            f"{_pipe_safe(ids)} | {_pipe_safe(' '.join(r.reasons))} |"
+        )
+    parts.append("\n".join(lines))
+    return "\n\n".join(parts)
 
 
 def stream_notes_markdown(notes: tuple[StreamNote, ...]) -> str:

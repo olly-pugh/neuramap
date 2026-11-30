@@ -17,11 +17,11 @@
     <span class="console-status"><span class="status-dot"></span>engine · solved</span>
   </div>
   <div class="value-summary">
-    <div><span class="vs-num" data-count-exact>{{ fmt_gbp(vm.split.floor_total_gbp) }}</span><span class="vs-lbl">priced revenue per year, the firm floor</span></div>
+    <div><span class="vs-num" data-count-exact>{{ fmt_gbp(vm.split.floor_total_gbp) }}</span> <span class="tier-tag">{{ vm.split.floor_tier_tag }}</span><span class="vs-lbl">priced revenue per year, the firm floor</span></div>
     {% if upside and upside.available %}
-    <div><span class="vs-num" data-count-exact>{{ fmt_gbp(upside.per_site_total) }}</span><span class="vs-lbl">illustrative theoretical total per site / year</span></div>
+    <div><span class="vs-num" data-count-exact>{{ fmt_gbp(upside.per_site_total) }}</span> <span class="tier-tag">{{ upside_tags.total }}</span><span class="vs-lbl">illustrative theoretical total per site / year</span></div>
     {% else %}
-    <div><span class="vs-num" data-count-exact>+{{ fmt_gbp(vm.split.upside_total_gbp) }}</span><span class="vs-lbl">conditional upside priced today</span></div>
+    <div><span class="vs-num" data-count-exact>+{{ fmt_gbp(vm.split.upside_total_gbp) }}</span> <span class="tier-tag">{{ vm.split.upside_tier_tag }}</span><span class="vs-lbl">conditional upside priced today</span></div>
     {% endif %}
   </div>
   {% if upside and upside.available %}
@@ -43,7 +43,7 @@
        aria-label="Annual revenue by stream, priced floor versus gated upside"></div>
   {% endif %}
 
-  <h3>Priced floor <span class="badge badge-firm">{{ fmt_gbp(vm.split.floor_total_gbp) }}/yr</span></h3>
+  <h3>Priced floor <span class="badge badge-firm">{{ fmt_gbp(vm.split.floor_total_gbp) }} <span class="tier-tag">{{ vm.split.floor_tier_tag }}</span>/yr</span></h3>
   {% if vm.split.floor %}
   <div class="tablewrap">
     <table class="data">
@@ -53,7 +53,7 @@
         <tr>
           <td>{{ fmt_stream(row.stream) }}<div class="stream-desc">{{ stream_desc.get(row.stream, '') }}</div></td>
           <td>{{ fmt_titleise(row.firmness) }}</td>
-          <td class="num">{{ fmt_gbp(row.annual_revenue_gbp) }}</td>
+          <td class="num">{{ fmt_gbp(row.annual_revenue_gbp) }} <span class="tier-tag">{{ row.tier_tag }}</span></td>
           <td>{{ row.gate_status or ' - ' }}</td></tr>
         {% endfor %}
       </tbody>
@@ -65,9 +65,9 @@
 
   <h3>Gated upside
     {% if upside and upside.available %}
-    <span class="badge badge-gated">+{{ fmt_gbp(upside.gated_site) }}/yr illustrative</span>
+    <span class="badge badge-gated">+{{ fmt_gbp(upside.gated_site) }} <span class="tier-tag">{{ upside_tags.gated }}</span>/yr illustrative</span>
     {% else %}
-    <span class="badge badge-gated">+{{ fmt_gbp(vm.split.upside_total_gbp) }}/yr potential</span>
+    <span class="badge badge-gated">+{{ fmt_gbp(vm.split.upside_total_gbp) }} <span class="tier-tag">{{ vm.split.upside_tier_tag }}</span>/yr potential</span>
     {% endif %}</h3>
   {% if vm.split.upside %}
   <div class="tablewrap">
@@ -79,7 +79,7 @@
         <tr>
           <td>{{ fmt_stream(row.stream) }}<div class="stream-desc">{{ stream_desc.get(row.stream, '') }}</div></td>
           <td>{% if row.annual_revenue_gbp %}<span class="badge badge-indicative">Conditional</span>{% elif ill %}<span class="badge badge-gated">Illustrative</span>{% else %}<span class="badge badge-neutral">Locked</span>{% endif %}</td>
-          <td class="num">{% if row.annual_revenue_gbp %}{{ fmt_gbp(row.annual_revenue_gbp) }}{% elif ill %}{{ fmt_gbp(ill) }}{% else %}{{ fmt_gbp(0) }}{% endif %}</td>
+          <td class="num">{% if row.annual_revenue_gbp %}{{ fmt_gbp(row.annual_revenue_gbp) }} <span class="tier-tag">{{ row.tier_tag }}</span>{% elif ill %}{{ fmt_gbp(ill) }} <span class="tier-tag">{{ upside_tags.stream[row.stream] }}</span>{% else %}{{ fmt_gbp(0) }} <span class="tier-tag">{{ row.tier_tag }}</span>{% endif %}</td>
           <td>{{ row.unlock_condition or ' - ' }}</td></tr>
         {% endfor %}
       </tbody>
@@ -97,8 +97,8 @@
   {% if upside and upside.available %}
   <p class="muted"><small>Aggregated to a {{ "%.0f"|format(upside.portfolio_mw) }} MW portfolio
     (about {{ "%.0f"|format(upside.portfolio_sites) }} sites of this size), the illustrative
-    route-to-market upside is around {{ fmt_gbp(upside.portfolio_gated) }}/yr, for an illustrative
-    portfolio total near {{ fmt_gbp(upside.portfolio_total) }}/yr. Illustrative ceiling, not a
+    route-to-market upside is around {{ fmt_gbp(upside.portfolio_gated) }} <span class="tier-tag">{{ upside_tags.gated }}</span>/yr, for an illustrative
+    portfolio total near {{ fmt_gbp(upside.portfolio_total) }} <span class="tier-tag">{{ upside_tags.portfolio_total }}</span>/yr. Illustrative ceiling, not a
     quote: real co-optimisation across streams would land lower.</small></p>
   {% endif %}
 </div>

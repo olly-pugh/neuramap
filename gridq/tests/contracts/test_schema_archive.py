@@ -2,7 +2,9 @@
 IC-4 1.2.0 (WP-GRC-09) adds the IC-4 v1.1.0 file, at its hash under its tag.
 IC-12 2.1.0 (WP-UW-03, D79) adds the three IC-12 v2.0.0 files, at their hashes under their tag.
 IC-12 3.0.0 (WP-UW-07, D103/D104) adds the three IC-12 v2.1.0 files, at their hashes under their
-tag. IC-12 3.1.0 (WP-UW-17, D128 to D132) adds the three IC-12 v3.0.0 files the same way.
+tag. IC-12 3.1.0 (WP-UW-17, D128 to D132) adds the three IC-12 v3.0.0 files the same way, and
+IC-12 3.2.0 (WP-SIZE-02, D178) the three IC-12 v3.1.0 files, and IC-12 3.3.0 (WP-UW-05,
+D-NEW-UW05-2, D-NEW-UW05-10) the three IC-12 v3.2.0 files.
 
 Once IC-4, IC-1, IC-2 and IC-11 move to 1.1.0, their 1.0.0 schema files are no longer checked
 against a live model. They are kept byte for byte instead: ``--check`` verifies each archived
@@ -117,6 +119,20 @@ TAGGED_IC12_V3_1_0 = {
         "55d36023d8b7b6da71dacffc0c0b3cc7166377660793457d209bebe5b5fdfad6"
     ),
 }
+#: The three IC-12 v3.2.0 files, archived by the additive minor IC-12 3.3.0 (WP-UW-05,
+#: D-NEW-UW05-2, D-NEW-UW05-10), at their hashes under the tag ``contracts/ic12-chassis/v3.2.0``
+#: (WP-SIZE-02's release).
+TAGGED_IC12_V3_2_0 = {
+    "ic12_site_model.v3.2.0.schema.json": (
+        "0f2868cd9aaa996756f235b8dc9cf45b10f14a20c153a775a486513b266e844d"
+    ),
+    "ic12_optimisation_result.v3.2.0.schema.json": (
+        "b633d2d21cfeb68a940ccfb7f6af4c35327fba102f4f126810c958a5a63ce881"
+    ),
+    "ic12_quote_record.v3.2.0.schema.json": (
+        "ed85f2a2a487181c57700847e1db23ec8fa930efa5ec14b3eeeaf24f99446af7"
+    ),
+}
 TAGGED = {
     **TAGGED_V1_0_0,
     **TAGGED_V1_1_0,
@@ -124,6 +140,7 @@ TAGGED = {
     **TAGGED_IC12_V2_1_0,
     **TAGGED_IC12_V3_0_0,
     **TAGGED_IC12_V3_1_0,
+    **TAGGED_IC12_V3_2_0,
 }
 
 

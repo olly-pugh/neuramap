@@ -36,6 +36,7 @@ from gridq.contracts.evidence import (
 )
 from gridq.schemas import (
     PRICED_FLOOR_FIRMNESS,
+    EvidenceLink,
     Firmness,
     MarketStream,
     SiteModel,
@@ -224,9 +225,19 @@ class UnderwritingGate:
         self, site: SiteModel
     ) -> tuple[tuple[EvidenceObject, ...], tuple[tuple[str, str], ...]]:
         """The referenced objects that may be assessed, and ``(supports, reason)`` per set-aside."""
+        return self.resolve_links(site.evidence_refs or ())
+
+    def resolve_links(
+        self, links: Iterable[EvidenceLink]
+    ) -> tuple[tuple[EvidenceObject, ...], tuple[tuple[str, str], ...]]:
+        """`held` for any links the site carries (its ``evidence_refs``, its tariff evidence).
+
+        The same admission as the gate's own: an object outside ``links`` is never assessed, one
+        named but not in hand is ABSENT, and the basis's synthetic and self-issued policy holds.
+        """
         admissible: dict[str, EvidenceObject] = {}
         set_aside: list[tuple[str, str]] = []
-        for link in site.evidence_refs or ():
+        for link in links:
             ref = link.evidence
             h = ref.evidence_hash
             candidate = self._by_hash.get(h)

@@ -70,6 +70,10 @@ RECOMPUTED_AT_RENDER: tuple[str, ...] = (
     "are "
     "excluded because they score a typical period scaled to a year and read high), and labelled a "
     "candidate measurement rather than a recommendation (gridq.outputs.viewmodel._best_candidate)",
+    "the per-tier subtotals of the Revenue by tier register and of each total's tier tag "
+    "(WP-UW-05) — the sum of the record's own per-stream annual revenues in each revenue tier, "
+    "rounded to the penny (gridq.outputs.viewmodel._revenue_tiers, "
+    "gridq.schemas.revenue_tiers.composition_tag)",
 )
 
 

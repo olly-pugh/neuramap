@@ -714,9 +714,10 @@ class DemoEngine:
                 self._forecast_floor_note = (
                     "The wholesale forecast CHANGED A PRICED-FLOOR FIGURE on the demo: the site "
                     "consents to WHOLESALE_P415 and declares an agreed export tariff of "
-                    f"£{tariff:,.4f}/kWh, so £{contracted.annual_revenue_gbp:,.2f}/yr "
-                    f"({eu.export_mwh:,.1f} MWh exported, measured by the forecast-driven export "
-                    "overlay) is priced into the floor as CONTRACTED and is summed into P50/P90, "
+                    f"£{tariff:,.4f}/kWh, so the WHOLESALE_P415 stream ({eu.export_mwh:,.1f} MWh "
+                    "exported, measured by the forecast-driven export overlay; its pounds and "
+                    "their revenue tier are on the stream row) is priced into the floor as "
+                    "CONTRACTED and is summed into P50/P90, "
                     "the DSCR and both IRRs. Only the Elexon-MID delta stays gated upside. "
                     "Without the forecast there is no measured export volume and this floor entry "
                     "does not exist — the forecast is a necessary condition for it. "

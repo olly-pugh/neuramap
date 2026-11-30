@@ -16,7 +16,11 @@ After the inner solve, a post-pass:
    demoted whole to conditional, because the solver does not yet enforce the budget (WP-SIZE-03);
 3. **records the evidence**: `OptimisationResult.evidence_refs` names, per floor stream, the
    objects its admission rests on, so the result's hash moves when the evidence does;
-4. **labels** the result with the basis note and holds it not bankable.
+4. **labels** the result with the basis note and holds it not bankable;
+5. **tiers every pound** (WP-UW-05, ``revenue_tier_classifier``): the ledger of
+   `gridq.underwriting.tiers.classify_revenue` over the final result, read by the pipeline through
+   ``last_revenue_tiers()`` and persisted on `QuoteRecord.revenue_tiers`. A label: it moves
+   nothing above.
 """
 
 from __future__ import annotations
@@ -35,6 +39,7 @@ from gridq.schemas import (
     Firmness,
     OptimisationRequest,
     OptimisationResult,
+    RevenueTierLedger,
     SiteModel,
     ValueStreamResult,
     is_priced_floor,
@@ -46,6 +51,7 @@ from gridq.underwriting.gate import (
     demote_result,
     underwriting_registry,
 )
+from gridq.underwriting.tiers import classify_revenue
 from gridq.value_stack.capacity_budget import POWER_BUDGET_STREAMS
 from gridq.value_stack.registry import StreamRegistry
 
@@ -96,6 +102,7 @@ class UnderwritingEngine:
         self._registry = underwriting_registry(self._gate, base_registry)
         factory = engine_factory if engine_factory is not None else _milp_factory(seed)
         self._inner = factory(self._registry)
+        self._last_tiers: RevenueTierLedger | None = None
 
     # ------------------------------------------------------------------ the engine protocol
 
@@ -114,6 +121,10 @@ class UnderwritingEngine:
 
     def last_study_basis(self) -> UnderwritingBasis:
         return self._basis
+
+    def last_revenue_tiers(self) -> RevenueTierLedger | None:
+        """The tier ledger of the last result `apply` produced (WP-UW-05), or ``None``."""
+        return self._last_tiers
 
     @property
     def registry(self) -> StreamRegistry:
@@ -171,7 +182,7 @@ class UnderwritingEngine:
                 f"{bankable.value}): the basis is not yet a lender-ready output (D98)."
             )
             bankable = BankableStatus.NOT_BANKABLE
-        return OptimisationResult.model_validate(
+        final = OptimisationResult.model_validate(
             {
                 **dict(result),
                 "value_streams": floor,
@@ -181,6 +192,8 @@ class UnderwritingEngine:
                 "bankable_status": bankable,
             }
         )
+        self._last_tiers = classify_revenue(final, site, self._gate)
+        return final
 
     @staticmethod
     def _hold_shared_budget(
