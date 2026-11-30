@@ -3,7 +3,7 @@
 All meaningful changes to this project. Newest first. Dates are ISO (YYYY-MM-DD).
 (Canonical location; the former top-level `CHANGELOG.md` now points here.)
 
-## 2026-11-26 — WP-THERM-12: thermal-flex contract, demand increase (pre-cooling), IC-11 1.2.0
+## 2026-11-30 — WP-THERM-12: thermal-flex contract, demand increase (pre-cooling), IC-11 1.2.0
 
 - **IC-11 1.2.0** (`gridq.contracts.thermal_flex`; roadmap NEW-IC-11-TURNUP, B2-04; D-NEW-THERM12-1
   to -5, numbered at merge) releases `thermal_flex_turn_up`.
@@ -18,7 +18,7 @@ All meaningful changes to this project. Newest first. Dates are ISO (YYYY-MM-DD)
     `Payback` bracket: a ceiling and a floor on the energy returned below baseline, a peak and a
     recovery time. A reduction chained to its pre-cool keeps its declared kW, and its rebound falls
     by at least the floor (`chained_rebound`; `net_energy_kwh` gives the exact net-energy bracket).
-  - Tag `contracts/ic11-thermal-flex/v1.2.0` is for the integrator to create at merge.
+  - Tag `contracts/ic11-thermal-flex/v1.2.0`, annotated, on the commit that completes the WP.
 - **Producer: `gridq.thermal.turn_up`** certifies turn-up on the WP-THERM-03 plant model as the mirror
   of D169 (capacity, rate, loop band, hall band with the maximum-RH floor, payback), with the payback
   bracket. The SYNTHETIC base fixture has turn-up in every cell; the tight one declares
@@ -39,6 +39,236 @@ All meaningful changes to this project. Newest first. Dates are ISO (YYYY-MM-DD)
   the turn-up band edges, which would move the reduction surface.
 - **Person-only asks, unchanged:** the ASHRAE TC9.9 figures still need checking against the standard;
   no real plant data, BMS telemetry or standing-loss coefficient is held, so the payback is modelled.
+
+## 2026-11-27 — WP-SIZE-11: compute envelopes as conditional resources (`constraint_library.compute`)
+
+- **Releases `conditional_compute_resource`** (spec B8-03: envelopes enter A5/B2 "as conditional
+  resources only"; D216 to D221, renumbered at merge). A declared IC-9 compute turn-down
+  envelope enters the dispatch through one library module, so the sizer and live dispatch take it from
+  the same rows.
+  - **Library 1.1.0** (a minor: four added constraints, no existing row changed). New family
+    `conditional_resource`: `compute_turn_down_limit`, `compute_call_shape`, `compute_call_budget`,
+    `compute_meter_displacement`. `compute_resource` resolves a declaration onto a solve's half-hours
+    through the contract's own readers (`offered_at`, `stack_at`, `call_budget_used`);
+    `compile_conditional_compute` adds the rows and the objective term; `account_conditional_compute`
+    turns the solved calls into IC-9 `ProposedCall`s, checks each with `check_call` and credits only
+    the accepted ones at the contract's prices.
+  - **Conditional by construction.** Compiled only on an overlay solve
+    (`optimisation/compute_overlay.py`: `solve_with_compute_turndown` for sizing,
+    `solve_window_with_compute` for a live window through `solve_window_outcome`). The floor solve is
+    the solver's own; the outcome (`ConditionalComputeOutcome`) is fixed `conditional`, never in the
+    priced floor, and net of the floor £ the overlay's battery gave up. No IC-12 or IC-9 change.
+  - **Solver hooks** (`milp_solver.py`): one keyword, `compute_resource=None`, on `_solve_milp` and
+    `solve_window_outcome`. `None` adds nothing.
+- **Criterion 2, byte for byte.** Every model the dispatch suites build (`test_optimisation_milp_solver`,
+  `_commitments`, `_provisioning`, `test_mpc_solver`, `test_reactive_power`,
+  `test_milp_dispatch_physics`, `test_constraint_library`, `test_mpc_infeasibility_regression`) was
+  written as an LP file on the base (61ed2b7) and on this branch: 483 files each side, the same
+  names. 482 were byte-identical on the first pass. The one that was not
+  (`test_g2_adversarial_spread_no_co_dispatch_and_clean_arbitrage`) differed only in the last printed
+  digit of some objective coefficients. Re-captured four times on the branch (alone three times and
+  in its module once), it matched the base byte for byte every time. The first-pass difference did
+  not reproduce, and its cause was not found.
+  The golden tier (`tests/test_determinism_golden.py`) passed with no golden file changed.
+- **Tests:** `tests/test_conditional_compute.py` (14, in `SLOW_MODULES`: 66 s on a loaded machine),
+  all declarations SYNTHETIC;
+  `tests/test_constraint_library.py` follows the new module and version.
+- **Not wired:** `MpcDispatchSolver`'s loop carries no declaration (B2 scope; WP-SIZE-03 is changing
+  the solver in parallel). The window path it would call is wired and tested.
+## 2026-11-26 — WP-SITE-05: standby and on-site generation resources (`onsite_generation_model`)
+
+- **New input record** `gridq.adequacy.onsite_generation_model` 1.0.0 (spec A3-05;
+  D210 to D215, numbered at merge). It declares:
+  - gensets, with rating, start time, operation mode and cover permission;
+  - fuel stores, with stated endurance or tank and burn curve, opening level and resupply;
+  - permit and emissions run-hour limits (MCPD, Specified Generator, other permit or planning
+    condition), each with a cap, a window, what is counted and a dated used balance;
+  - test-run schedules;
+  - co-located AD, EfW or PV as adequacy resources;
+  - the start contingency, and detection and transfer times.
+
+  Every unknown is a typed ask and earns zero credit. "No limit" and "no tests" must be stated.
+- **Run-hour ledger (acceptance 1).**
+  - `gridq.adequacy.standby` plans tests and restriction cover per scenario. It does not depend on
+    the draw and never reads the battery.
+  - `RunLedger._grant` is the only constructor of `GensetRun`. It grants the longest prefix that keeps
+    every enforced limit and fuel store whole.
+  - Evidence: a 40-case property test against an independent brute-force recount, an AST test of the
+    choke point, and three ledger mutants, all killed.
+- **Required BESS energy (acceptance 2).** `required_bess_energy` releases
+  `gridq.adequacy.required_bess_energy` 1.0.0.
+  - It is an exact sequent-peak single pass, with and without gensets, plus `genset_displaced_kwh`.
+  - It is cross-checked against the kernel at `E*` and `E* - 1`.
+  - A property test shows removing gensets never lowers it. In the strict fixture it rises from 339
+    to 1961 kWh.
+- **`gridq.adequacy_result` 1.1.0**, a sibling record. It is emitted only when `run_adequacy` is given
+  `generation`.
+  - It embeds the model, the plans and the findings.
+  - Its `without_generation` counterfactual is the 1.0.0 run, whose simulation hash equals the
+    WP-SITE-04 golden.
+  - A nonconforming test schedule withholds `approved_for_use`.
+  - The 1.1.0 golden is pinned in `tests/test_onsite_result.py`.
+- **Standby floor seam.** `size_floor(..., standby=model)` resolves `DerivedFromStandby` as detection
+  plus carry start plus transfer, and renders floor-statement format 1.1.0.
+- **Unchanged.**
+  - The three WP-SITE-04 golden hashes in `tests/test_adequacy_reproducible.py` hold. The generation
+    input is optional, and without it every record is 1.0.0 byte for byte.
+  - `AdequacyResult`'s validator was factored into `check_result` with no change of behaviour.
+- **IC-4 G10** was added to `IC4_INVENTORY.md`: an evidence type for the declared generation model,
+  for the next IC-4 minor. No contract or schema changes.
+
+## 2026-11-26 — WP-THERM-05: ThermaFlex IT-safety objective mode (`thermaflex_dc_controller`)
+
+- **Releases `gridq.thermal.thermaflex_dc_controller`** (spec TF-02; D205 to D209, numbered
+  at merge). The objective mode "flexibility within IT-safety limits" beside the comfort/cost mode,
+  with the thermal limits as hard constraints. Clean room (ADR-D7 option (c)): no ThermaFlex code,
+  document or parameter.
+  - **`comfort_cost`:** the `ComfortCostPolicy` seam and the clean-room reference
+    `SetpointHoldingPolicy` (not ThermaFlex). The IT-safety mode is an overlay on the policy.
+  - **`safety_filter`:** the run-time filter, the only safety argument. A forward-invariant safe set
+    over the WP-THERM-03 deviation state; each minute's deficit is applied only if the minute's exact
+    extremes and end stay in it.
+  - **`controller`:** `DcController`. IC-11 admission at receipt (reason precedence, partial
+    acceptance, booking ledger, replay), the filtered minute, switch-off with a lockout guard,
+    repayment at the certified surplus, mode transitions ("release, then repay") and one `EventRecord`
+    per instruction.
+- **Acceptance (1)**, never a limit broken under any instruction, in simulation: an independent exact
+  closed-loop plant (`tests/thermal/_thermal_closed_loop.py`), a seeded fuzzer over nine instruction
+  classes on both fixture variants, admission-bypass runs, transitions, mutation checks and a
+  cross-check against the WP-THERM-03 Euler oracle.
+- **Acceptance (2)**, comfort/cost unchanged: non-interference over arbitrary policies (exact object
+  identity, one call per minute), golden pins of the reference trajectory, and a reversion test.
+- **No contract change.** IC-11 1.1.0 is used as frozen; the event record and a late-receipt or
+  revocation message are named asks for a later IC-11 version (WP-THERM-07, WP-THERM-12).
+
+## 2026-11-26 — WP-SITE-06: ramp, RVC and ride-through screens with a PSAL handoff (`gridq.ramp_ridethrough`)
+
+- **New package `gridq.ramp_ridethrough`** releases `ramp_ridethrough_screen` (spec A3-03, A3-04;
+  D199 to D204, renumbered at merge). `screen_ramp_ridethrough` returns one
+  `gridq.ramp_ridethrough_screen` 1.0.0 record, with no float anywhere and a `screen_hash`.
+  - **Ramp** (D200). The site import ramp is checked against the IC-1 `ramp` terms, the only
+    source of a limit (G99 10.3.4). The record carries the PPC settings check, the admissible envelope
+    (a ceiling for the OEM, not a recommendation), a minute-series check and the trip steps for the DNO
+    to interpret. When IC-1 says `NotApplicable` the record gives the G99 assumed-maximum statement;
+    when it says `Unknown`, an ask for the agreement.
+  - **RVC** (D199). Three exact tiers against P28's 3 % steady-state limit at the PCC, at
+    nominal V0: the fault-level bound, then Equation 3 with the evidenced X/R, then a referral to PSAL.
+  - **Ride-through flag** (D201). The G99 type is a candidate set. Obligations come from
+    Tables 12.2, 13.5 and 13.6, 12.6 and 13.6, B.4.4 and C.7.5, with Grid Code ECC.6.3.15/16 by region.
+    Responsibility is fixed in the type (OEM PCS/PPC delivers, PSAL studies, Neura screens only). There is
+    no pass state; `required_evidenced` needs a study and the DNO's acceptance, bound by IC-4 reference.
+  - **PSAL handoff** (D202). A closed catalogue (24 inputs, 7 RMS/EMT study cases, hashed).
+    Each item is Provided, Asked or NotApplicable; site electrical data is evidence-only. The G99 50 MVA
+    is a separate public constant. Readiness per case is derived. The catalogue stays `neura_proposed`
+    until PSAL confirms its hash.
+  - **Standards** (D203). 50 cited clause constants from G99 Issue 2, P28 Issue 2 and Grid Code
+    I6R33, by URL and SHA-256 (PDFs not committed). Currency is unconfirmed, with four person-only asks to
+    Olly.
+- **Tests:** `tests/test_ramp_ridethrough_{ramp,rvc,frt,handoff,record}.py` (102), all inputs SYNTHETIC
+  (`tests/_ramp_ridethrough_support.py`, on the IC-1 hybrid archetype fixture).
+- **Additive only.** No frozen contract, schema or golden hash changed; IC-1 and IC-4 are read as they
+  are.
+
+## 2026-11-26 — WP-TWIN-01: site twin (`gridq.site_twin`) and reference southbound gateway (`gridq.edge_southbound`)
+
+- **New package `gridq.site_twin`** releases `site_twin` (spec B7-01; D196 to D198, numbered at
+  merge).
+  - **What it twins.** It is an electrical, BESS and thermal twin of a SYNTHETIC site. It is driven by the
+    WP-SITE-01 load model (an explicit draw, never a default) and the WP-THERM-03 plant.
+  - **How it is reached.** It serves real Modbus TCP on loopback from a Neura-declared SYNTHETIC register
+    map: 11 points, int64 big-endian in IC-14 canonical units.
+  - **It never seals telemetry.**
+  - **The battery** (D197) replays the adequacy kernel one minute or one setpoint segment at a
+    time and takes its state of energy only from `Trace`. `kernel.py` is not edited.
+  - **The cooling** (D198) steps the certificate's exact node solution. The new public module is
+    `gridq/thermal/nodes.py`; the certificate is untouched. It moves only under an IC-11 instruction that
+    the surface accepts.
+- **New package `gridq.edge_southbound`** (D196), built on the stdlib and `gridq.contracts` only.
+  It holds:
+  - a Modbus TCP client;
+  - commissioning-as-data, with finished IC-14 descriptors plus wire bindings;
+  - a poller that seals chained IC-14 `edge_acquisition` batches;
+  - IC-5 actuation;
+  - an injected write allow-list (from `write_bindings`). A refused write sends no bytes.
+- **Acceptance 1** ("the edge gateway connects with no twin-specific code path"), in
+  `tests/site_twin/test_twin_gateway.py`:
+  - import closure, by AST and in a fresh interpreter;
+  - a no-branch lint;
+  - constructor opacity;
+  - one gateway driving the twin and an independent test responder with byte-identical requests;
+  - allow-list refusal;
+  - the IC-5 reference loop reaching the twin.
+- **Acceptance 2** ("twin responses match the design-time models"):
+  - `tests/site_twin/test_twin_electrical.py`: equality with `run_kernel` to the joule.
+  - `tests/site_twin/test_twin_thermal.py`: the exact instructed kW, the independent oracle within its
+    bound, the certified limits held, refusals inert, and a certificate drift tripwire.
+- **Unchanged.** No frozen contract, archived schema or golden hash changed. All fixtures are SYNTHETIC
+  and there is no customer data.
+
+## 2026-11-26 — Integration: WP-SIZE-02 merged into `roadmap/p1-foundations` (IC-12 3.2.0)
+
+- **D-numbers.** WP-SIZE-02's four placeholders took D176 to D179 (SIZE02-1 to -4 in order), in
+  `gridq.constraint_library`, the chassis and optimisation schema docstrings, the contracts README,
+  CHANGELOG and `__main__.ARCHIVED` comment, CLAUDE.md, decisions, changelog and handoff entry. No
+  schema file cites them.
+- **IC-12 3.2.0 released at this merge.** The branch (cut at the WP-UW-17 merge 71a3a49) already
+  carried the additive minor: `OptimisationResult.constraint_library` (`ConstraintLibraryRef`),
+  the three `v3.2.0` files, and the three `v3.1.0` files archived and SHA-pinned. Checked at the
+  merge: each archived `v3.1.0` file's SHA-256 equals its bytes under the tag
+  `contracts/ic12-chassis/v3.1.0`. Tag `contracts/ic12-chassis/v3.2.0` (annotated) is created on this
+  merge commit and pushed.
+- **Kept both sides** at the contracts README (the IC-12 3.2.0 row above the IC-14 row; twenty-two
+  archived files; the `v3.1.0` and `v3.2.0` tags on the WP-UW-17 and WP-SIZE-02 merges; the paragraph
+  rewrapped to 100 columns) and CHANGELOG (the IC-12 3.2.0 entry above IC-14, now listing IC-14
+  among the unchanged contracts; twenty-one contract tags). CLAUDE.md §7's chassis line now cites
+  D178 and the 3.2.0 member. `__main__`, `__init__` and the solver extraction merged cleanly.
+- **`gridq.constraint_library` released as 1.0.1 at the merge (a patch).** The library hash covers
+  its own source, docstrings included, so the renumbering moved it and
+  `test_the_released_hash_is_the_source_hash` failed. A released entry is never edited, so 1.0.0
+  (the branch release, `sha256:f23bbb03…`) stays in `_releases.RELEASES` as it was and 1.0.1
+  (`sha256:97d71c57…`) is appended: placeholders became D176 to D179 and `LIBRARY_VERSION` moved;
+  no row, bound or default changed, which is the library's own rule for a patch. Every result on
+  p1 is stamped 1.0.1; the one test that named the stamped version now names 1.0.1.
+- **Test isolation fixed at its cause.** The first fast tier after the merge failed
+  `test_underwriting_basis_v1.py::test_building_the_engine_registers_the_plugin_once` (it passes
+  alone): the branch's `test_the_baseline_and_underwriting_engines_stamp_their_results` builds an
+  `UnderwritingEngine`, which registers the underwriting plug-in in the process-wide extension
+  registries, and left it there for the next test in the same worker. That test now uses a
+  `_registries_restored` fixture, the same snapshot-and-restore the underwriting module uses.
+- **Golden.** `tests/test_determinism_golden.py` re-run after the merge: 5 passed.
+- **Kept green.** The DPA read waiver is still 12; no IC-15 reference names IC-12 3.x. IC-3 1.0.0
+  still binds IC-12 2.x (an IC-3 minor is needed before WP-SIZE-08 exports from a 3.x quote; the new
+  stamp already mirrors IC-3's `ConstraintLibraryPin`).
+
+## 2026-11-26 — WP-SIZE-02: the shared constraint library `gridq.constraint_library` 1.0.0 (IC-12 3.2.0)
+
+- **Olly** (on `roadmap/wp-size02-library`, cut from `roadmap/p1-foundations` at 71a3a49). Design
+  rulings D176 to D179 (placeholders, renumbered at merge), by Fable 5.2 under the owner's
+  delegation.
+- **Why.** NEW-SIZE-LIB: the live MPC (B2-02) must apply the same constraint set as the sizer (A5). The
+  set lived inside `optimisation/milp_solver.py`, with the import limit and warranty cap written again in
+  `mpc_solver.py` and the import limit again in `two_stage.py`.
+- **The library (D176).** `src/gridq/constraint_library/`: `connection` (import limit, power
+  factor, charge/discharge/export bounds, export inverter row, reactive screen, P-Q and kVA octagons),
+  `resilience` (forced load-service draw, pre-window SoE rows), `soc`, `warranty`, `commitments` and
+  `thermal` (IC-11 turn-down limit, catalogued, not yet applied: D179), and a `catalogue` of
+  eleven constraint ids stating which path applies each. The MILP, each MPC window, the MPC's own
+  connection clip and warranty cap, and the sizer's search box all call it. It imports contracts only
+  (`gridq.contracts`, the IC-12 chassis in `gridq.schemas`), proven by AST scan and in a fresh
+  interpreter. The solver still resolves every number (release reads, provisioning, ancillary
+  throughput).
+- **Identity (D177).** `LIBRARY_VERSION` 1.0.0 plus a SHA-256 of the package source, pinned per
+  version in the append-only `_releases.RELEASES`; a test fails when the source moves unreleased.
+  `library_pin()` is IC-3's `ConstraintLibraryPin`, and `check_envelope()` matches an envelope sized with
+  this build.
+- **The stamp, IC-12 3.2.0 (D178).** `OptimisationResult.constraint_library`
+  (`ConstraintLibraryRef`), optional, omitted while unset, excluded from `input_hash`. Stamped by the
+  sizer, the MILP engine's no-spec path, the baseline and the demo; carried through by the underwriting
+  post-pass; checked by the engine conformance bar (`provenance.constraint_library_stamped`). The three
+  `v3.1.0` schema files are archived at their tagged SHA-256; `SiteModel` is byte-identical.
+- **Behaviour unchanged.** Every linopy model built by seven dispatch test modules (410 models) wrote a
+  byte-identical LP file before and after; the golden tier (`tests/test_determinism_golden.py`, gb_v1_4)
+  passes with no pin edited; no identity hash moved.
 
 ## 2026-11-26 — Integration: WP-SITE-04 merged into `roadmap/p1-foundations`
 

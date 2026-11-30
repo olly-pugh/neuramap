@@ -76,8 +76,8 @@ Version: ``CONTRACT_VERSION`` (a ``Literal`` on every instance); JSON Schemas fr
 ``schemas/ic11_flex_instruction.v1.2.0.schema.json``,
 ``schemas/ic11_flex_acknowledgement.v1.2.0.schema.json``,
 ``schemas/ic11_thermal_turn_up_availability.v1.2.0.schema.json`` and
-``schemas/ic11_turn_up_instruction.v1.2.0.schema.json``; git tag ``GIT_TAG`` (created by the
-integrator at merge). Depends on IC-4 v1.1.0 (`EvidenceRef`, `IssuerRole`).
+``schemas/ic11_turn_up_instruction.v1.2.0.schema.json``; git tag ``GIT_TAG`` (annotated, on the
+commit that completes WP-THERM-12). Depends on IC-4 v1.1.0 (`EvidenceRef`, `IssuerRole`).
 """
 
 from __future__ import annotations
@@ -153,6 +153,7 @@ __all__ = [
     "TurnUp",
     "TurnUpAnswer",
     "TurnUpCell",
+    "TurnUpCheck",
     "TurnUpGrid",
     "TurnUpInstruction",
     "TurnUpPoint",
@@ -1112,10 +1113,11 @@ class ThermalTurnUpAvailability(ContractModel):
     def _consistent(self) -> ThermalTurnUpAvailability:
         if self.valid_until <= self.valid_from:
             raise ValueError("valid_until must be after valid_from")
-        if self.evidence.kind != _BASIS_FOR[self.evidence_class]:
+        basis = _BASIS_FOR[self.evidence_class]
+        if self.evidence.kind != basis:
             raise ValueError(
                 f"evidence_class {self.evidence_class.value} needs evidence of kind "
-                f"{_BASIS_FOR[self.evidence_class]}, not {self.evidence.kind}"
+                f"{basis}, not {self.evidence.kind}"
             )
         if (self.record_class == "synthetic_fixture") != self.site_id.startswith("SYNTHETIC-"):
             raise ValueError("site_id starts with SYNTHETIC- exactly when the record is synthetic")
@@ -1343,7 +1345,7 @@ class InstructionCheck(ContractModel):
 
     ok: bool
     reasons: tuple[ResponseReason, ...]
-    answer: FlexAnswer | TurnUpAnswer | NotApplicable
+    answer: FlexAnswer | NotApplicable
 
 
 def check_instruction(
@@ -1597,11 +1599,21 @@ def query_turn_up_at(
     )
 
 
+class TurnUpCheck(ContractModel):
+    """`InstructionCheck` for an increase (1.2.0): the same ``ok`` and ``reasons``, and
+    ``answer`` the start cell's `TurnUpAnswer`. A type of its own, so a reduction reader's
+    ``answer`` stays a `FlexAnswer` exactly as at 1.1.0 (D-NEW-THERM12-6)."""
+
+    ok: bool
+    reasons: tuple[ResponseReason, ...]
+    answer: TurnUpAnswer | NotApplicable
+
+
 def check_turn_up_instruction(
     surface: ThermalFlexAvailability,
     turn_up: ThermalTurnUpAvailability,
     instruction: TurnUpInstruction,
-) -> InstructionCheck:
+) -> TurnUpCheck:
     """Check an increase against its surfaces using the contract alone (layer 1 of
     D-NEW-THERM12-3; the plant's live admission is layer 2). The same rules as
     `check_instruction`, read on the turn-up cells:
@@ -1614,7 +1626,7 @@ def check_turn_up_instruction(
       ``exceeds_declared_availability`` (above the start cell's turn-up curve), and
       ``availability_unavailable`` (the event touches an unavailable cell).
     """
-    wrong = InstructionCheck(
+    wrong = TurnUpCheck(
         ok=False,
         reasons=(ResponseReason.WRONG_SITE_OR_SURFACE,),
         answer=not_applicable("the instruction names another site or surface"),
@@ -1632,15 +1644,13 @@ def check_turn_up_instruction(
     answer = query_turn_up_at(surface, turn_up, instruction.start, instruction.duration_min)
     grid = turn_up.turn_up
     if isinstance(grid, NoTurnUpCapability):
-        return InstructionCheck(
-            ok=False, reasons=(ResponseReason.DIRECTION_NOT_OFFERED,), answer=answer
-        )
+        return TurnUpCheck(ok=False, reasons=(ResponseReason.DIRECTION_NOT_OFFERED,), answer=answer)
     reasons: set[ResponseReason] = set()
     if not (turn_up.valid_from <= instruction.start and instruction.end <= turn_up.valid_until):
         reasons.add(ResponseReason.OUTSIDE_VALIDITY_WINDOW)
     if isinstance(grid, Unknown):
         reasons.add(ResponseReason.AVAILABILITY_UNKNOWN)
-        return InstructionCheck(ok=False, reasons=tuple(sorted(reasons)), answer=answer)
+        return TurnUpCheck(ok=False, reasons=tuple(sorted(reasons)), answer=answer)
     if isinstance(grid.response, ResponseTerms):
         lead = instruction.start - instruction.issued_at
         if lead < timedelta(minutes=grid.response.min_notice_min):
@@ -1655,7 +1665,7 @@ def check_turn_up_instruction(
         reasons.add(ResponseReason.AVAILABILITY_UNAVAILABLE)
     if "unknown" in kinds:
         reasons.add(ResponseReason.AVAILABILITY_UNKNOWN)
-    return InstructionCheck(ok=not reasons, reasons=tuple(sorted(reasons)), answer=answer)
+    return TurnUpCheck(ok=not reasons, reasons=tuple(sorted(reasons)), answer=answer)
 
 
 class PairCheck(ContractModel):

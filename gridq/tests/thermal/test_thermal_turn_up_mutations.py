@@ -7,7 +7,7 @@ Covered: the loop band (it binds on the base fixture, to within a tenth of its a
 capacity head (it is what makes the tight fixture declare no turn-up capability; the mutant
 widens the head itself, because on the tight fixture the head is below 1 kW before the sweep
 starts, so the sweep's own capacity check is never reached there), the three payback bounds
-(ceiling, floor and peak) and admission's loop guard.
+(ceiling, floor and peak) and admission's loop, inlet and staleness guards.
 
 Left out on purpose: the hall band, the rate of change and the payback-room check never bind on
 the SYNTHETIC fixtures (the loop band binds first, and the rate limit is 631 kW of surplus), so no
@@ -80,6 +80,22 @@ MUTATIONS: list[tuple[str, str, str, str, Path, str]] = [
         "            low.loop_c < p.loop_min_c - 5.0\n",
         FILE,
         "test_admitted_pre_cools_from_cold_measured_states_stay_inside_the_band",
+    ),
+    (
+        "admission inlet guard",
+        ADMIT,
+        "            or low.inlet_c < p.hall_floor_c + SETTLE_MARGIN_K\n",
+        "            or low.inlet_c < p.hall_floor_c - 5.0\n",
+        FILE,
+        "test_a_pre_cool_that_would_take_the_inlet_below_the_binding_floor_is_refused",
+    ),
+    (
+        "admission staleness",
+        ADMIT,
+        "    if isinstance(state, Unknown) or now - state.at > STALE_AFTER:\n",
+        "    if isinstance(state, Unknown):\n",
+        FILE,
+        "test_unknown_or_stale_telemetry_and_a_running_payback_are_refused",
     ),
 ]
 IDS = [m[0] for m in MUTATIONS]

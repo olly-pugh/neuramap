@@ -7,7 +7,8 @@ cold (a pre-cool just ended, a payback under way, a cold measured inlet) has les
 adds the plant's live state:
 
 1. the contract check, whose reasons are kept;
-2. telemetry unknown or older than `STALE_MIN` minutes: ``telemetry_loss``;
+2. telemetry unknown or older than the controller's `STALE_AFTER` (WP-THERM-05, two minutes; one
+   staleness rule for both directions, D-NEW-THERM12-6): ``telemetry_loss``;
 3. a start before the current payback ends: ``rebound_recovery_in_progress``;
 4. a prediction by superposition (the plant is linear): the forced response to the dominating
    surplus of the start slot, from rest (the certificate's own recursion), plus the free decay
@@ -30,8 +31,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from datetime import datetime, timedelta
-from typing import Final
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -39,21 +39,19 @@ import numpy as np
 from gridq.contracts._base import NotApplicable, Unknown
 from gridq.contracts.thermal_flex import (
     CLOCK,
-    InstructionCheck,
     ResponseReason,
     ThermalFlexAvailability,
     ThermalTurnUpAvailability,
+    TurnUpCheck,
     TurnUpInstruction,
     check_turn_up_instruction,
 )
 from gridq.thermal.certificate import SLOTS_PER_DAY
+from gridq.thermal.controller import STALE_AFTER
 from gridq.thermal.plant import SETTLE_MARGIN_K
 from gridq.thermal.turn_up import TurnUpCertificate
 
-__all__ = ["STALE_MIN", "MeasuredState", "admit", "predicted_minima"]
-
-#: Telemetry older than this (minutes) is treated as lost.
-STALE_MIN: Final = 5
+__all__ = ["STALE_AFTER", "MeasuredState", "admit", "predicted_minima"]
 
 
 @dataclass(frozen=True)
@@ -133,13 +131,13 @@ def admit(
     state: MeasuredState | Unknown,
     recovering_until: datetime | NotApplicable,
     now: datetime,
-) -> InstructionCheck:
+) -> TurnUpCheck:
     """Admit or refuse an increase on the plant's live state (module docstring)."""
     check = check_turn_up_instruction(surface, turn_up, instruction)
     if ResponseReason.WRONG_SITE_OR_SURFACE in check.reasons:
         return check
     reasons = set(check.reasons)
-    if isinstance(state, Unknown) or now - state.at > timedelta(minutes=STALE_MIN):
+    if isinstance(state, Unknown) or now - state.at > STALE_AFTER:
         reasons.add(ResponseReason.TELEMETRY_LOSS)
     if isinstance(recovering_until, datetime) and instruction.start < recovering_until:
         reasons.add(ResponseReason.REBOUND_RECOVERY_IN_PROGRESS)
@@ -152,4 +150,4 @@ def admit(
             or low.rate_c_per_h > p.rate_c_per_h
         ):
             reasons.add(ResponseReason.IT_SAFETY_LIMIT)
-    return InstructionCheck(ok=not reasons, reasons=tuple(sorted(reasons)), answer=check.answer)
+    return TurnUpCheck(ok=not reasons, reasons=tuple(sorted(reasons)), answer=check.answer)

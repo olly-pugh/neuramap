@@ -110,7 +110,8 @@ def _point(duration: int, kw: int) -> dict[str, Any]:
 
 
 def test_contract_version_is_tagged_in_module_and_on_every_instance() -> None:
-    assert CONTRACT_VERSION == "1.1.0"
+    # IC-11 1.2.0 (WP-THERM-12) is the current version; the 1.0.0 fixtures below are unchanged.
+    assert CONTRACT_VERSION == "1.2.0"
     assert GIT_TAG == f"contracts/ic11-thermal-flex/v{CONTRACT_VERSION}"
     assert len(IC11_FIXTURES) == 6
     for path in IC11_FIXTURES:

@@ -159,6 +159,922 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
 - **Consequences.** The six 1.0.0 and 1.1.0 schemas are archived and pinned, and every older fixture
   keeps its golden hash (tested). Tag `contracts/ic11-thermal-flex/v1.2.0` at merge.
 
+### D221 — No envelope, no change: nothing is compiled, shown byte for byte
+
+- **Date:** 2026-11-27
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (DEL-2026-11-25-1,
+  WP-SIZE-11). Executed for Olly. It is not the owner's own words. Placeholder number, renumbered at
+  merge.
+- **Decision.** With no declaration, `solve_with_compute_turndown` and `solve_window_with_compute`
+  solve nothing of their own and say so (`NO_ENVELOPE`). `_solve_milp` takes the resource only as a
+  keyword that defaults to `None`, and `None` adds no variable, row or objective term. A declaration
+  that offers nothing over the horizon (outside its validity, every cell unavailable, every layer
+  zero) compiles nothing either: `compile_conditional_compute` returns `None` before touching the model.
+- **Tests.** `test_no_envelope_compiles_nothing_and_writes_the_floor_lp_byte_for_byte` (the annual
+  build and an MPC window write identical LP files with and without an idle resource); its control
+  `test_an_offering_declaration_does_compile_the_library_rows`. Outside the suite, the LP files of
+  every model the eight dispatch suites build were captured before and after the change (the WP-SIZE-02
+  method) and compared byte for byte; the golden tier passed with no golden file changed
+  (`docs/changelog.md`, 2026-11-27).
+- **Direction of effect.** None on any existing figure.
+- **Alternatives considered.** A zero-capacity resource always compiled (rows with a zero bound) would
+  change every LP file and the solve path (binary) for no value.
+- **Consequences.** Criterion 2 is structural, not a tolerance.
+
+### D220 — Conservative economics where the declaration is silent
+
+- **Date:** 2026-11-27
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (DEL-2026-11-25-1,
+  WP-SIZE-11). Executed for Olly. It is not the owner's own words. Placeholder number, renumbered at
+  merge.
+- **Decision.** A kWh turned down is worth what a kWh discharged earns in the same build (the
+  delivered import price: energy, DUoS, levies, DFS). Where IC-9 is silent the value goes down, and the
+  outcome notes each choice: recovery unknown is taken as full return (deferred work is the same work
+  later); a class whose return is unknown is taken to return; no return window prices the rebound at
+  the dearest half-hour left; the rebound is priced at the dearest half-hour of its window at the
+  build's charge-side price; a start pays the event fee and the whole layer's ramp at the start price;
+  the turn-down earns no charge headroom for the battery; the meter factor defaults to 1.0 (the IT kW
+  alone, no UPS, distribution or cooling saving claimed without evidence). One row,
+  `compute_meter_displacement` (discharge + m x turn-down <= load), stops the battery and the turn-down
+  displacing the same kW. An unknown price is never read as zero: the objective carries no cost for it,
+  and the outcome names the envelope in `cost_unknown` and says the value is GROSS of it (D45: derive
+  and declare, never a silent zero).
+- **Direction of effect.** Down on the conditional figure in each case; none on the floor.
+- **Alternatives considered.** Pricing the rebound at the average price, or treating an unknown
+  recovery as the curve's own figure, would overstate a third party's offer.
+- **Consequences.** The figure is a defensible lower reading of a conditional upside.
+
+### D219 — Every call is the contract's, checked by the contract, credited only if accepted
+
+- **Date:** 2026-11-27
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (DEL-2026-11-25-1,
+  WP-SIZE-11). Executed for Olly. It is not the owner's own words. Placeholder number, renumbered at
+  merge.
+- **Decision.** Each run of called half-hours becomes an IC-9 `ProposedCall` at the solve's whole kW
+  per envelope (floored), issued at its notice ahead of the start on a plan, or at `issued_at` in a live
+  window. The calls are checked by `check_call` in start order, each against the history and the calls
+  already accepted; a rejected call is not credited and its reasons are on the outcome. Costs are the
+  contract's own (`call_cost_pence`, `availability_cost_pence`, exact pence).
+- **Tests.** `test_every_credited_call_passes_the_contracts_check`,
+  `test_a_live_window_honours_notice_and_the_history`.
+- **Direction of effect.** Down only (a call the model plans but the contract refuses earns nothing).
+- **Alternatives considered.** Trusting the MILP's rows alone: they are a conservative positional
+  reading of rolling windows, but the contract is the authority, so it decides.
+- **Consequences.** The rows and the contract can never disagree in the operator's favour.
+
+### D218 — The formulation: binary calls of fixed duration and constant kW
+
+- **Date:** 2026-11-27
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (DEL-2026-11-25-1,
+  WP-SIZE-11). Executed for Olly. It is not the owner's own words. Placeholder number, renumbered at
+  merge.
+- **Decision.** The caller states the call duration (D127). Layers are read from the contract's
+  `stack_at` at that duration and the IT load running at each half-hour (merit order, exclusion groups,
+  concurrent cap, retained IT floor). Per SLA class a binary call variable; per envelope a turn-down
+  variable bounded by its layer times the call. A call holds one kW per envelope for its run, runs at
+  most the stated duration, never crosses a metering gap, and its starts and ends are counted. Budgets
+  are positional rolling windows over the series (stricter across a gap, never looser): starts per event
+  window, called half-hours per duration window extended by one call so every call is counted whole,
+  the minimum rest after each end, all net of what the history has used (the contract's
+  `call_budget_used`); a past call still in force blocks new calls. An unknown limit is not enforced
+  and not assumed, and is listed in `unchecked` (the contract's rule). A live window zeroes an envelope
+  inside its notice. The solve becomes a binary MILP (the B-09 gap is pinned and read back); a weighted
+  typical-period solve refuses the resource, because budgets count real half-hours.
+- **Direction of effect.** None on the floor.
+- **Alternatives considered.** A continuous relaxation (no binaries) cannot count events or rest; a
+  per-envelope binary would let two envelopes of one class run two calls against one budget.
+- **Consequences.** A full-year overlay is a larger MILP than the floor LP; it runs only when an
+  envelope is declared.
+
+### D217 — Conditional by construction, netted against the floor
+
+- **Date:** 2026-11-27
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (DEL-2026-11-25-1,
+  WP-SIZE-11). Executed for Olly. It is not the owner's own words. Placeholder number, renumbered at
+  merge.
+- **Decision.** B8-03: envelopes enter the dispatch "as conditional resources only". The resource is
+  compiled only on a second, overlay solve (the MICASC-3 method); the floor solve has no argument that
+  carries it, and its schedule, bill and streams are the solver's own. `ConditionalComputeOutcome`
+  fixes `firmness = conditional` and `in_priced_floor = False` and refuses anything else; it is not an
+  IC-12 member and no value stream, so no priced-floor reader can sum it. The floor £ the overlay's
+  battery gives up (arbitrage, DUoS, windowed levy, DFS, measured on both schedules) is subtracted from
+  the conditional figure. Only the overlay module hands a resource to a solve, and inside the solver only
+  the window entry point passes it on (an AST test). This is not a D57 gate: no floor stream is touched;
+  the compute offer is a third party's, which B8-03 itself classifies conditional.
+- **Tests.** `test_the_outcome_is_conditional_by_construction`,
+  `test_no_floor_reader_can_reach_the_compute_resource`,
+  `test_the_floor_solve_is_untouched_by_a_declaration`.
+- **Direction of effect.** None on the floor; the conditional figure is net of any floor loss.
+- **Alternatives considered.** A new IC-12 member or a `MarketStream`: a frozen-contract change for a
+  figure nothing downstream reads yet (the IC-12 minor is left to the consumer that needs it, WP-UW).
+  Compiling it into the floor objective would let the optimiser sell firm £ to buy conditional £.
+- **Consequences.** A consumer that wants the figure on a record adds it then, as conditional.
+
+### D216 — One library module, read through the contract's readers; library 1.1.0
+
+- **Date:** 2026-11-27
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (DEL-2026-11-25-1,
+  WP-SIZE-11). Executed for Olly. It is not the owner's own words. Placeholder number, renumbered at
+  merge.
+- **Decision.** `gridq.constraint_library.compute` holds the resource builder, the rows, the reading
+  and the accounting, importing only `gridq.contracts` (IC-9 1.0.0, frozen, unedited), `gridq.schemas`,
+  the standard library, numpy and pandas (D176). The catalogue gains the family `conditional_resource`
+  and four ids (`compute_call_budget`, `compute_call_shape`, `compute_meter_displacement`,
+  `compute_turn_down_limit`), applied by both the annual build and the MPC window build. That is a
+  minor release: `LIBRARY_VERSION` 1.1.0 with its hash in `_releases.RELEASES`, stamped on every
+  `OptimisationResult` through the existing IC-12 3.2.0 member (no chassis change). The production
+  entry points are `gridq.optimisation.compute_overlay.solve_with_compute_turndown` (sizing, A5) and
+  `solve_window_with_compute` (live dispatch, B2, through `MilpDispatchSolver.solve_window_outcome`).
+  `MpcDispatchSolver`'s own loop is not wired (it carries no declaration today, and WP-SIZE-03 is
+  changing the solver in parallel); the window path it would call is.
+- **Tests.** `test_the_conditional_family_is_catalogued_and_compiled_by_both_paths`,
+  `test_the_library_release_is_a_minor_with_its_hash_pinned`, the library's own boundary and release
+  tests.
+- **Direction of effect.** None on the floor.
+- **Alternatives considered.** A module in `gridq.datacentre` (WP-SITE-08's adapter package): sizing
+  and dispatch would then read the envelopes from workstream code, against D176.
+- **Consequences.** The placeholders in the package docstrings become D numbers at merge, which is a
+  library patch (1.1.1), as WP-SIZE-02's own integration was.
+### D215 — Reconciliation of the five WP-SITE-05 rulings
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-SITE-05). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** Where D210 to D214 overlap, the build follows these rules.
+  - (a) **An unknown earns zero credit and an ask, and never blocks the run.** A unit whose rating or
+    start time is `Unknown` is planned at zero output. A limit, window or used balance that is
+    `Unknown` is `not_enforced`, and that unit earns no cover credit. The result's `credit` is then
+    `partial` or `none`, and the asks name the missing input.
+  - (b) **"No limit" is stated, never assumed.** Every unit is named either by a `RunHourLimit` or by a
+    `NoRunHourLimit` statement, by a `TestRunSchedule` or by `NoTestRuns`, and by a fuel store, which
+    may be `ContinuousSupply`. An unnamed unit is a validation error.
+  - (c) **Fuel** burns either by stated endurance (one unit-second per running second) or by tank and
+    burn curve. The share of each unit is `ceil(need x rated_i / (sum of rated less the k largest))`,
+    and a unit burns at idle while starting. A store opens at a stated level and is refilled to full
+    only when its resupply lead fits between one run's end and the next call. Fuel is not counted
+    during the pre-roll.
+  - (d) **Tests are never cover.** A test run counts against limits and fuel but changes neither the
+    net load nor the charging headroom.
+  - (e) **Start contingency** is `AllStart` or `LargestUnitsOut{k}`. Output and the standby handover
+    both drop the k largest committed units. A unit of unknown rating or start time is excluded from
+    the handover.
+  - (f) **Opening balances are dated** (`UsedAt.as_of`). The ledger pre-rolls scheduled tests from that
+    date to the period start.
+    - A balance dated before the period start raises the advisory finding `OPENING_BALANCE_STALE`,
+      with an ask to refresh the log.
+    - A balance dated after the period start leaves the limit `not_enforced`, with an ask.
+    - Under a calendar-year window, a balance from an earlier year counts from 1 January at zero.
+  - (g) **The requirement names the model by its content hash.** `standby_ref` must equal
+    `OnsiteGenerationModel.content_hash()`, and a mismatch raises.
+  - (h) **Executor's readings, recorded here.**
+    - Only `parallel_with_grid` units with `curtailment_cover: permitted` earn restriction-cover
+      credit.
+    - A limit over several units counts unit-seconds, the safe reading of a site-wide cap.
+    - The call minute is `max(first_need - start_min, event_start - floor(notice_s / 60), 0)`.
+    - A run that continues the same unit's previous run needs no restart.
+    - A unit cut short by a limit is not replaced by another.
+    - Findings carry a severity. Only `nonconforming` (`TEST_SCHEDULE_EXCEEDS_LIMIT`, a schedule that
+      alone breaks its limit) withholds `approved_for_use`.
+    - Co-located output is subtracted before need is computed, and it can create charging headroom.
+- **Reason.** Each rule removes a place where two rulings would have given two answers. A
+  conservative default stands wherever data is missing, so a missing permit can only lower credit.
+- **Alternatives considered.**
+  - Treating an absent limit as unlimited would credit a genset on a permit nobody has read.
+  - Letting tests count as cover would double-count the same running hours.
+- **Consequences.** Every credited second of genset output traces to a stated rating, start time,
+  limit and fuel statement.
+
+### D214 — The standby seam: a floor derived from the handover
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-SITE-05). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.**
+  - **The seam.** WP-SITE-04's `DerivedFromStandby` duration now resolves.
+    `size_floor(..., standby=model)` sizes the window as `detection_s + carry_start_s + transfer_s`:
+    the handover the battery must carry until the standby plant takes the protected load.
+  - **The handover.** `carry_start_s` is the start time of the slowest unit the protected peak needs,
+    once the k largest units are taken out. The record is `Handover` inside a `StandbyDerivation`, and
+    it lists the counted and excluded units.
+  - **The statement.** `render_floor_statement` emits format 1.1.0 for such a policy, with a handover
+    note. A policy without a standby derivation renders 1.0.0 byte for byte.
+  - **Full-outage autonomy is not claimed.** Under a standby derivation, `full_outage_autonomy` is
+    `Indeterminate`, with a "coverage" ask.
+  - **Errors.** A stated duration passed together with a model raises, and so do a hash mismatch and
+    a site mismatch.
+  - **Missing data.** Missing handover inputs come back as blocking asks.
+- **Reason.** The battery's resilience job at a site with standby plant is the gap before the gensets
+  take the load, not a whole outage. Sizing the floor to the measured handover is the honest, smaller
+  floor.
+- **Alternatives considered.** A fixed 30 s or 60 s rule of thumb would be a number the site never
+  stated.
+- **Consequences.** `ResilienceFloorPolicy.derivation` widens to
+  `Derivation | StandbyDerivation | NotApplicable`. This is a new union member, so existing policies
+  and their hashes are unchanged.
+
+### D213 — `gridq.adequacy_result` 1.1.0, a sibling record carrying generation
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-SITE-05). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.**
+  - **When 1.1.0 is emitted.** `run_adequacy(..., generation=...)` returns `AdequacyResultV1_1`, with
+    method `gridq.adequacy/1.1.0`. Without `generation` it returns the 1.0.0 `AdequacyResult`,
+    unchanged.
+  - **What 1.1.0 adds.**
+    - `InputBindingV1_1` adds `generation_hash`.
+    - A `GenerationSection` embeds:
+      - the model;
+      - the credit (`full`, `partial` or `none`);
+      - the status (`conforming` or `nonconforming`);
+      - each scenario's plan (runs, limit use, store use, findings);
+      - the exclusions;
+      - `without_generation`, the counterfactual. It is the 1.0.0 run re-run on the same inputs, with
+        its simulation hash and its headline LOLP and EUE.
+  - **Approval.** `approved_for_use` also requires the generation status to be `conforming`.
+  - **Validation.** `check_result` was factored out of `AdequacyResult` without changing its
+    behaviour, so both records share one validator.
+- **Reason.**
+  - `canonical_json` dumps every field, so adding fields to 1.0.0 would move every pinned hash.
+  - A sibling version leaves the WP-SITE-04 goldens exactly where they were.
+  - It also makes the counterfactual checkable: its simulation hash is the 1.0.0 golden.
+- **Alternatives considered.**
+  - Optional fields on 1.0.0 would break the golden hashes.
+  - A subclass would inherit the 1.0.0 version literal.
+- **Consequences.**
+  - A 1.1.0 golden is pinned in `tests/test_onsite_result.py`.
+  - A zero-cap genset leaves the 1.0.0 golden `paths_digest` unchanged, and a test asserts it.
+
+### D212 — Required BESS energy by an exact single pass (sequent peak)
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-SITE-05). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.**
+  - **The quantity.** `required_bess_energy(...)` releases `gridq.adequacy.required_bess_energy`
+    1.0.0. It is the least whole kWh at which a battery that starts full and is held full never has a
+    cover request clamped by the floor, in the `reserve_held` posture.
+  - **The method.** It is computed per path by a sequent-peak pass over the kernel's own integer-joule
+    steps.
+  - **The statistic.** The stated statistic (`EnsembleMaximum` or a `StatedQuantile` over draws) picks
+    the figure. An unknown statistic gives `RequiredNotComputed` and an ask.
+  - **Power-bound shortfall** (need above `rating - resilience kW`) is reported apart, as
+    `PowerBound`, and is never folded into the energy.
+  - **Both arms, one record.** The record carries the figure with gensets, without them, and
+    `genset_displaced_kwh`, the difference. Removing the gensets keeps the co-located sources and
+    thermal flex.
+  - **No counterfactual under a standby floor.** Where the floor is itself standby-derived, removing
+    the gensets would change the floor. The without-gensets figure is then `NotApplicable`, with an
+    ask for the requirement without the standby plant.
+- **Reason.**
+  - The genset plan never reads the battery, so the deficit below full does not depend on capacity.
+    That makes the threshold exact in one pass rather than a search.
+  - A test checks it against the real kernel at `E*` and `E* - 1`.
+- **Alternatives considered.** Bisection over kernel runs is exact too, but far slower, and it needs a
+  bracket.
+- **Consequences.** Acceptance 2 holds by construction: genset output only lowers need and never takes
+  charging headroom. A per-path property test asserts it.
+
+### D211 — Genset dispatch and a single run-ledger choke point
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-SITE-05). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.**
+  - **The plan.** `plan_generation` produces one plan per scenario and thermal arm. It does not depend
+    on the draw and never reads the battery.
+  - **Tests are granted first.** Scheduled tests are granted on the GB wall clock, pre-rolled from
+    the earliest opening balance.
+  - **Cover is planned chronologically, by ensemble-envelope commitment.** For each restriction
+    event, the largest need over the draws sets the peak. The fewest credited units, in the model's
+    merit order, whose ratings less the k largest cover that peak are committed. Each runs from its
+    call to the last minute of need, at zero output until its start time has elapsed.
+  - **The choke point.** `RunLedger._grant` is the only constructor of `GensetRun`. It grants the
+    longest prefix of a requested run under which every enforced limit and fuel store holds. It
+    counts every window (each calendar year on the GB clock, or every rolling window) including the
+    opening use.
+  - **What the kernel sees.** The kernel receives `net - min(genset, max(net - permit, 0))`. Gensets
+    serve need and never charge the battery.
+- **Reason.**
+  - A single grant path makes "never exceeded" a structural property, not a hope. An AST test pins
+    it, and three seeded mutants of the ledger are killed.
+  - A plan that is independent of the draw keeps the WP-SITE-04 kernel untouched.
+- **Alternatives considered.**
+  - Per-draw dispatch inside the kernel would touch the `_dispatch` choke point and break the single
+    pass of D212.
+  - Greedy start-everything dispatch would burn run hours for nothing.
+- **Consequences.**
+  - Acceptance 1 is evidenced by a property test (40 random SYNTHETIC cases) against an independent
+    brute-force recount.
+  - Grid-loss running is not simulated, and that exclusion is recorded on the result.
+
+### D210 — `onsite_generation_model` 1.0.0: an optional, content-hashed input record
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-SITE-05). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.**
+  - **The record.** `gridq.adequacy.onsite_generation_model` 1.0.0 (`OnsiteGenerationModel`, spec
+    A3-05) declares a site's resources:
+    - gensets, with rating, start time, operation mode and curtailment-cover permission;
+    - fuel stores, with endurance, opening level and resupply;
+    - run-hour limits, with basis `mcpd`, `specified_generator`, `environmental_permit_other` or
+      `planning_condition`, a cap, a window, what is counted, and the use already made;
+    - test-run schedules;
+    - co-located AD, EfW or PV sources, as a minute series or a stated firm kW;
+    - the start contingency;
+    - detection and transfer times.
+  - **Two statements.** `no_onsite_generation` is itself a statement.
+  - **How it is supplied.** It is supplied with any output series as `OnsiteGeneration`. It is optional
+    on `run_adequacy` and `required_bess_energy`.
+  - **Asks.** `missing_onsite_asks` turns every `Unknown` into a typed `DossierAsk`.
+  - **Contract gap.** IC-4 G10 is recorded for the declaration's evidence type.
+- **Reason.**
+  - Optional input keeps every existing scenario reproducing by hash.
+  - Typed vocabularies (basis, window, counts) make a permit's meaning explicit rather than free text.
+- **Alternatives considered.** Folding gensets into the BESS record would mix two assets' contracts.
+- **Consequences.**
+  - All fixtures are `synthetic_fixture` with `SYNTHETIC-` site ids.
+  - Real per-site genset data is a person-only ask.
+
+### D209 — Mode transitions: release, then repay
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-THERM-05). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** Any trigger during a hold releases the cut within the step it is seen in. The heat
+  stored by then is a debt, repaid at the certified surplus, and while it is open new instructions are
+  refused with `rebound_recovery_in_progress`. Per trigger:
+  - **Operator switch to comfort/cost:** deferred until every booked, held or recovering event is
+    finished; meanwhile instructions are refused with `control_authority_not_granted`.
+  - **Authority withdrawn:** immediate. The cut is released, waiting events are abandoned, the
+    controller stops writing (comfort/cost mode) and the plant's own control has the stored heat.
+  - **Host override:** the same, but the mode is kept; while it lasts the policy's commands pass
+    through and instructions are refused with `host_override`.
+  - **Comfort/cost to IT-safety:** at once, but instructions are refused with `it_safety_limit` until
+    the plant is measured at rest.
+  - **Telemetry loss:** release, hold the baseline blind (no surplus, so the stored heat cannot grow),
+    resume the capped repayment when readings return (`telemetry_loss`).
+  - **Load or ambient outside the certified envelope:** release, repay on measured spare capped at
+    `u_cap` (`it_safety_limit`).
+  - **Chiller fault:** release, repay on the capacity left, never breaking a minimum off time
+    (`plant_fault`).
+  - One controller-side `EventRecord` per instruction: id, hash, outcome (completed, curtailed,
+    abandoned), reason, minutes held and curtailed, stored heat at release, release and repayment times.
+- **Reason.** A release is always safe from inside the safe set (D206), so every trigger can
+  take the same first action; the differences are only in who repays the heat and when the next
+  instruction may come.
+- **Alternatives considered.** Finishing the hold through a trigger (unsafe under telemetry loss, and
+  not ours to do after authority is withdrawn); refusing all transitions during an event (an operator
+  could not take control back).
+- **Consequences.** `DcController.request_mode`, `withdraw_authority`, `set_host_override`, `step`;
+  tests in `tests/thermal/test_thermal_controller_transitions.py`. IC-11 has no message for the event
+  record: WP-THERM-07 needs it on the wire at a new IC-11 version. Named residual: a fault of a kept
+  unit during a switch-off restart lockout is not covered (the claim is scoped to a fault-free plant
+  for that window).
+
+### D208 — Simulation evidence for acceptance (1)
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-THERM-05). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** Option (b): an exact closed-loop plant in the tests (`_thermal_closed_loop.py`,
+  importing nothing from `gridq.thermal`), stepped in closed form per minute with the extremes inside
+  each minute. A seeded fuzzer covers instruction classes (the declared kW, above it, multiples of
+  capacity, beyond the curve, the wrong surface, short notice, late receipt, during another event's
+  recovery, back-to-back trains) on random and worst-case driver paths, on both fixture variants.
+  Admission-bypass runs show the filter alone holds the limits. Mutation tests weaken each clamp (hall
+  maximum, floor, loop band, rate of change, switch-off lockout) and must be caught. Single accepted
+  holds are cross-checked against the WP-THERM-03 Euler oracle within its error bound. Pass is zero
+  tolerance (1e-9 K round-off); rate windows on minute samples. Firmness is asserted separately: the
+  accepted kW every minute, no curtailment, repaid inside the declared recovery.
+- **Reason.** An oracle that shares no code with the controller and is exact at minute resolution makes
+  "never violates" a checkable statement, not a tolerance argument.
+- **Alternatives considered.** (a) Reusing the Euler oracle (its tolerance would hide a breach of the
+  same size); (c) formal reachability only (no independent plant).
+- **Consequences.** Model mismatch and sensor noise are not claimed: a named ask for WP-THERM-08.
+
+### D207 — Admission by proof
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-THERM-05). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** One acknowledgement per instruction, at receipt, a pure function of the surface, the
+  certificate, the booking ledger, the live flags, the instruction and the receipt instant.
+  - **Partial:** if `exceeds_declared_availability` is the only reason and the start cell declares at
+    least 1 kW for the duration, `PartiallyAccepted` at the declared kW; zero flex or beyond the curve is
+    rejected.
+  - **Ledger:** non-overlapping busy windows `[start, max(end + declared recovery, start +
+    restart_from))` (the second term for switch-off only); an overlap is refused with
+    `rebound_recovery_in_progress`; the first accepted wins.
+  - **Strategy:** the certificate's for the start slot and the accepted kW (D167 R-c).
+  - **Live reasons at receipt:** `control_authority_not_granted` (comfort/cost mode, no authority, a
+    pending switch, or a policy that is not the certified baseline), `host_override`, `telemetry_loss`,
+    `plant_fault`, `it_safety_limit` (live load or ambient outside the certified envelope of the slot
+    now, the plant outside its safe set, or not at rest with no event to account for it).
+  - **Precedence:** wrong site or surface, outside validity, unavailable, unknown, insufficient notice,
+    exceeds (zero), authority, host override, telemetry, fault, IT-safety, rebound. `detail` lists every
+    reason that applied.
+  - **Receipt rules:** `acknowledged_at` is the receipt instant; `ack_id` derives from the instruction
+    hash; a replay returns the stored acknowledgement; receipt after `ack_deadline` or with less than
+    `min_notice` left is refused with `insufficient_notice`; a reused id with another hash, or a receipt
+    before issue, is a typed error and gets no acknowledgement.
+  - **Execution guard** at the start re-checks the live reasons and abandons without a second
+    acknowledgement.
+- **Reason.** A firm answer must be decided once and be reproducible from its inputs; every refusal
+  carries a contract reason the dispatcher can act on.
+- **Alternatives considered.** Re-planning at start (a second answer IC-11 cannot carry); accepting into
+  overlap and curtailing later (an accepted kW would not be firm).
+- **Consequences.** `DcController.receive`; tests in
+  `tests/thermal/test_thermal_controller_admission.py`. Named ask for WP-THERM-12 / the next IC-11
+  version: a late-receipt reason and a revocation message.
+
+### D206 — Thermal limits as hard constraints: the run-time filter
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-THERM-05). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** Option (b), sharpened: the run-time safety filter is the only safety argument;
+  admission and the certificate decide only what is promised.
+  - **Safe set:** `-under <= w <= loop_up`, `-under <= a <= hall_up`, `-under <= E/C <=
+    min(loop_up, hall_up)`, `|d| <= d_rate`; the running units can extract the load at `F = 0`.
+  - **Each minute** a candidate `F` (`|F| <= f_rate`) is applied only if the minute's exact extremes
+    and its end stay in the set; otherwise the largest safe `F` towards it (monotone, bisected), the
+    shortfall recorded as a curtailment.
+  - **Lockouts:** a switch-off stop is made only if the units left carry the slot's upper load bound to
+    the restart and their minimum part load sits below the lower bound; otherwise unload only.
+  - **Recovery** at most `min(spare, u_cap, E / 60)`. The load is constant inside a minute (a stated
+    assumption). Telemetry loss or a fault releases to the baseline.
+- **Reason.** From inside the set the release `F = 0` keeps every limit for all time, so a one-minute
+  look-ahead is enough, whatever the instruction.
+- **Alternatives considered.** (a) Admission only (an unsafe point admitted by mistake would be
+  executed); (c) MPC (no solver in the package, and dispatch belongs to ADR-D2).
+- **Consequences.** `gridq.thermal.safety_filter`. Limit: the proof covers the model, not mismatch.
+
+### D205 — The comfort/cost mode is a policy seam; IT-safety is an overlay
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-THERM-05). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** Option (b) with (a): a `ComfortCostPolicy` protocol; a clean-room
+  `SetpointHoldingPolicy` (extraction equals the load, the plant's own staging), labelled a reference
+  policy, not ThermaFlex. The IT-safety mode is an overlay.
+  - In comfort/cost mode the command is the policy's command object, always, and instructions are
+    refused with `control_authority_not_granted`.
+  - In the IT-safety mode with nothing held or owed it is the policy's command too; the one exception is
+    an explicit, logged safety reversion.
+  - Flex is certified only while the policy is baseline-equivalent; otherwise every instruction is
+    refused.
+  - Acceptance (2) reads as **non-interference, proved over arbitrary policies**: golden pins of the
+    reference policy's trajectory, a differential test over seeded random policies and instruction
+    streams (exact identity, one call per step), and a reversion test (an unsafe policy is clamped in
+    IT-safety mode and untouched in comfort/cost mode).
+- **Reason.** ThermaFlex's own mode is unseen IP (ADR-D7 option (c)); a seam lets an interface-level
+  adapter plug in and makes "unchanged" provable for any policy, not only the stand-in.
+- **Alternatives considered.** (a) alone (pins only the stand-in); (c) an economic optimiser (IP optics,
+  and it overlaps WP-THERM-12 and ADR-D2).
+- **Consequences.** `gridq.thermal.comfort_cost`; tests in
+  `tests/thermal/test_thermal_controller_comfort_cost.py`. Fidelity to ThermaFlex's actual mode is a
+  named ask under AWAIT-19.
+
+---
+
+### D204 — Reconciliation of the five WP-SITE-06 rulings, and where the build departs
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-SITE-06). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** Where D199 to D203 overlap, or the build differs from a ruling, it follows these
+  rules.
+  - (a) **One ask per question.** A missing BESS rating, fault level, X/R, PCC voltage or IC-1 ramp term
+    is raised by one shared helper (`bess_ask`, `fault_level_ask`, `x_over_r_ask`, `pcc_ask`,
+    `ramp_terms_ask`). So the ramp screen, the RVC screen, the ride-through flag and the PSAL bundle raise
+    the same ask id, and the record lists it once.
+  - (b) **The ride-through legs are bound by reference, not found by search.** Ruling 3 named the
+    evidence types and issuers of each leg. A search over all evidence let an OEM's RMS model (also a
+    technical report from the OEM) count as the FRT study. `StudyInputs` therefore carries
+    `frt_study_report` and `dno_frt_acceptance` as IC-4 references. A reference to the wrong kind of
+    document is refused (`EvidenceRefused`). A right-kind document that is expired, unverified, for
+    another site, or synthetic in a registered run leaves the leg open.
+  - (c) **No float in the record.** `AgreedRamp` does not embed IC-1's `RampTerms` (floats); it carries
+    the IC-1 hash and the exact envelope. IC-1 terms in the bundle are exact rationals of the decimals
+    the agreement states.
+  - (d) **Reactive power in the RVC events is taken conservatively.** A trip uses the larger of the
+    declared absorb and inject magnitudes; an unramped reversal uses their sum. Equation 3 then takes
+    both signs at their worst.
+  - (e) **No source-verification script.** Ruling 5 suggested an opt-in `scripts/verify_sources.py` that
+    re-downloads the four PDFs and checks their hashes. It is not built: the tests are offline and pin
+    the table, and re-fetching is a person's check, which the four owner asks already cover.
+  - (f) **Person-only asks are separate from data requests.** The record lists the four owner asks and
+    PSAL's catalogue confirmation (scope `dossier`) under `person_only_asks`. `data_requests` holds the
+    site-scoped asks only.
+- **Reason.** Each rule removes a place where two rulings, or a ruling and the data, would give two
+  answers, or where evidence could be credited to the wrong obligation.
+- **Alternatives considered.** Matching FRT evidence by title text would be fragile and unauditable.
+  Embedding the IC-1 floats would break the float-free rule for hashed payloads (D171).
+- **Consequences.** `gridq.ramp_ridethrough` has one ask vocabulary, explicit evidence binding and
+  exact arithmetic throughout.
+
+### D203 — Standards: transcribe numbers and clause ids, cite by URL and hash, currency unconfirmed
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-SITE-06). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** Every limit, threshold and study parameter is a `ClauseConstant` in
+  `gridq.ramp_ridethrough.sources` (50 entries): key, exact value, unit, source id and clause id. No clause
+  wording is reproduced. The sources, all retrieved on 2026-11-26 and hashed but not committed:
+  - ENA EREC G99 Issue 2 (10 March 2025):
+    https://dcode.org.uk/assets/250307ena-erec-g99-issue-2-(2025).pdf
+  - ENA EREC P28 Issue 2 (2018), the full text NESO publishes: https://www.neso.energy/document/127521/download
+  - DCRP/MP/18/01 report (corroborating P28 Table 4): https://www.neso.energy/document/124071/download
+  - Grid Code Issue 6 Revision 33 (ECC.6.3.15, ECC.6.3.16, cited by reference only):
+    https://www.neso.energy/document/362676/download
+  Every source is `currency="unconfirmed"`, and every record's first line says so. Four person-only asks
+  go to Olly: that P28 Issue 2 is current and the NESO copy may be relied on; that no G99 amendment changes
+  the cited clauses; the current Grid Code revision; and ENA consent before any clause text is reproduced.
+  Nothing is held back as needing purchased text.
+- **Reason.** All three standards are publicly downloadable. Copyright allows citing numbers; whether the
+  copy is current is a fact only a person can check.
+- **Alternatives considered.** Paraphrasing clauses from memory (forbidden by the data rule); committing
+  the PDFs (copyright); treating P28 as paywalled and asking for the purchased text (it is published).
+- **Consequences.** `tests/test_ramp_ridethrough_record.py` pins the table offline. A changed standard is
+  a new constant, never a silent edit.
+
+### D202 — The PSAL handoff: a closed, versioned catalogue; each item Provided, Asked or NotApplicable
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-SITE-06). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.**
+  - **Catalogue** 1.0.0: 24 required inputs and 7 study cases (`frt_three_phase`, `frt_unbalanced`,
+    `ffci`, `post_fault_recovery`, `pcs_trip_rvc`, `transformer_energisation_rvc`, `ppc_ramp_response`).
+    Each item has clause anchors (or the IC-1 field it is read from), a domain (RMS, EMT or both) and a
+    source class. Its content hash is in every bundle.
+  - **Each item is exactly one of** `Provided` (value plus provenance), `Asked` (typed asks) or
+    `NotApplicable`. Site electrical data and OEM documents are `Provided` only from IC-4 evidence, which a
+    validator enforces. OEM models are referenced by `EvidenceRef`, never held.
+  - **The G99 generic 50 MVA** (B.4.4.3) is its own public-constant item. It never fills
+    `site_notified_minimum_fault_level`.
+  - **Readiness is derived** per case: `Ready`; `ReadyGenericOnly` (FRT cases only, when the site's minimum
+    fault level is the one missing input), labelled `generic_g99_fault_level_not_site_compliant`; or
+    `Blocked` with the asks. The record carries the derivation and its validator re-derives it.
+  - **PSAL confirms the catalogue.** `catalogue_status` stays `neura_proposed`, with a person-only ask to
+    PSAL, until a verified research-partner `method_agreement` whose `document_hash` is the catalogue hash
+    is supplied.
+  - It is a release of WP-SITE-06, not a new IC contract.
+- **Reason.** PSAL needs one exact list it can confirm, and Neura must never fill a site figure with a
+  generic one.
+- **Alternatives considered.** A free-form checklist (no hash to confirm); a new IC contract (premature
+  before PSAL has confirmed the list).
+- **Consequences.** Acceptance 2 is a property of the type: a bundle cannot omit an item or invent a site
+  value.
+
+### D201 — The ride-through flag: a cited obligation ledger, responsibility fixed in the type, never a pass
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-SITE-06). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.**
+  - `RideThroughFlag` carries the literals `delivered_by="oem_pcs_ppc"`, `studied_by="psal_rms_emt"` and
+    `neura_role="screen_only"`. No other value exists.
+  - **The G99 type is a candidate set** from Registered Capacity and the IC-1 PCC voltage (G99 Section 4).
+    At or above 110 kV the set is {D}. Each unknown widens the set and raises an ask; obligations are the
+    union over the set, each tagged with its type.
+  - **Per type:** A is conditional on DNO agreement (11.3.1). B: Table 12.2, 12.6, B.4.4 / Table B.4.1.
+    C, and D below 110 kV: Table 13.5. D at or above 110 kV: Table 13.6. Fast fault current is 12.6 or
+    13.6; study cases are C.7.5 / Table C.7.1. Exactly 110 kV has no C.7.1 row, so the retained voltage is
+    unknown and asked of the DNO.
+  - **Grid Code** ECC.6.3.15/16 applies at or above the regional 'Large' threshold (G99 6.1.3.1). Below
+    10 MW it does not apply; at or above 100 MW it applies. In between, the declared region decides; it is
+    never inferred from the network operator.
+  - **States:** `indeterminate`, `conditional_on_dno_agreement`, `required_open`, `required_evidenced`, and
+    `not_in_g99_scope` (below Type A). `required_evidenced` needs two legs: a study (technical report or
+    conformity certificate from the OEM, an independent engineer or PSAL) and the DNO's G99 approval or
+    commissioning record. Each must be valid and confirmed with the issuer as of the run date.
+- **Reason.** Spec A3-04: FRT and fast fault current are delivered by the OEM PCS/PPC and studied by PSAL.
+  Neura does not write protection-grade controls, so the flag records obligations and attestations, never
+  a verdict.
+- **Alternatives considered.** A pass/fail check against Table 12.2 (Neura would be certifying protection
+  behaviour); defaulting an unknown type to B (a silent assumption).
+- **Consequences.** The record cannot say Neura delivers ride-through, and no input makes it say "pass".
+
+### D200 — The ramp screen: IC-1 is the only source of a limit
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-SITE-06). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.**
+  - The screen reads `ConnectionAgreement.ramp` and nothing else for a limit (G99 10.3.4: there is no
+    general maximum ramp; a network-specific one is in the Connection Agreement).
+  - **`RampTerms`** gives four parts:
+    - the PPC settings check (charging against the up limit, discharging against the down limit);
+    - the admissible envelope, labelled as a ceiling for the OEM's PPC configuration, not a recommended
+      setting;
+    - the series check when a minute net-import series is supplied, otherwise `NotComputed` with an ask;
+    - the trip steps, reported `for_dno_interpretation`, with an ask whether the ramp terms apply to a
+      protection trip.
+  - **`NotApplicable`** gives `no_limit_agreed` and the G99 10.3.4 assumed-maximum-ramp statement from the
+    declared PPC settings.
+  - **`Unknown`** gives an ask to the customer that closes with a connection agreement or offer (not a G99
+    approval).
+  - A synthetic IC-1 archetype is refused outside a synthetic run.
+- **Reason.** Acceptance 1: ramp terms come from the IC-1 instance. A protection trip is an instantaneous
+  step that no ramp limit can bound, so the DNO decides how its terms treat it.
+- **Alternatives considered.** A configured default ramp limit (fabrication); judging trips against the
+  ramp limit (a reading only the DNO can give).
+- **Consequences.** Changing only the IC-1 ramp changes the verdict, and a test asserts it.
+
+### D199 — The RVC screen: three exact tiers against P28's 3 % steady-state limit
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-SITE-06). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.**
+  - Three events: a trip at full export, a trip at full import, and an unramped full reversal.
+  - **Tier 1:** pass when 10^4 (P^2 + Q^2) <= L^2 S"k^2 (the bound of P28 6.3.5 Equation 4).
+  - **Tier 2:** only when tier 1 fails, ask for X/R and apply Equation 3 exactly:
+    10^4 (P b + Q a)^2 <= L^2 S"k^2 (a^2 + b^2) with X/R = a/b.
+  - **Tier 3:** otherwise the event exceeds the limit and is referred to PSAL.
+  - No square root on the decision path. Every estimate is labelled "at nominal V0", since the statutory
+    limits of 6.4.1(c) are a network-operator input.
+  - S"k is the minimum short-circuit power (6.4.1(a)), from evidence only. With none, the event is
+    `NotComputed` with an ask to the network operator. The G99 50 MVA is never used, and an LTDS maximum
+    is named as the wrong quantity.
+  - The engine judges only against the 3 % steady-state limit. The Table 4 category obligations are
+    listed (both when the category is unknown), not chosen by the engine.
+  - Not screened, and handed on: transformer energisation (PSAL EMT), flicker, the Figure 5 to 7 time
+    envelopes, and interaction with the network's voltage control.
+- **Reason.** A quasi-static estimate can show the steady-state change. Only a time-domain study can show
+  the envelope is met.
+- **Alternatives considered.** Equation 3 with an assumed X/R (fabrication); judging against the 6 %,
+  10 % or 12 % envelope peaks (a quasi-static number cannot show them).
+- **Consequences.** A pass needs only the fault level when the bound holds. Otherwise the screen asks for
+  exactly one more number.
+
+### D198 — The twin's cooling plant: the thermal model's exact node step, moved only by an accepted IC-11 instruction
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-TWIN-01). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** Option (b), as amended.
+  - **One public exact step.** A new module, `gridq/thermal/nodes.py`, holds `step` and `deviations`: the
+    exact constant-deficit solution in `(E, d)` that `certificate._sweep` inlines for one minute. The
+    certificate, `plant.py` and the package `__init__` are untouched, because parallel thermal work packages
+    edit them.
+  - **The only driver of chiller power is an IC-11 `FlexInstruction`.** It is accepted only when
+    `check_instruction` passes against the surface and the plant is at rest. During the hold
+    `F = PowerCurve.deficit(x, T, regime, K)`. With no instruction, `F = 0`. A non-finite deficit delivers
+    nothing and is counted.
+  - **`chiller_band` is not a driver.** It is not mapped to any register.
+  - **Inputs.** The heat `x` is the IT load from the twin's load source (the `it_load` basis). The dry bulb is
+    a per-minute input.
+  - **The load model is authoritative for baseline cooling.** Import is `facility - (P(x) - P(x - F))`.
+    `P(x - F)` is reported only as a diagnostic chiller-power point. The reduction is clamped to facility
+    minus IT, and the clamp is counted.
+  - **Recovery is a labelled twin assumption.** After the hold, `F = -min(spare, u_cap, E/dt)` until `E = 0`,
+    with `spare = n x unit - x`. This is the policy the WP-THERM-03 oracle simulates. The rebound kW adds to
+    import.
+- **Reason.** The twin then re-implements nothing the certificate proves. A hold the surface accepts runs on
+  the very equations that certified it, so the twin is a test of the surface rather than a second model of
+  the plant.
+- **Alternatives considered.**
+  - (a) Re-deriving the nodes inside the twin. This makes a third copy.
+  - (c) Driving chiller power from `chiller_band`. IC-11 instructs a kW reduction, not a band, and the band
+    is read-only in `diode_read_only`.
+- **Consequences.**
+  - Two copies of the node update exist until a later work package folds the certificate onto
+    `gridq.thermal.nodes`. This is recorded as debt.
+  - A drift tripwire fails if the certificate's lines change:
+    `tests/site_twin/test_twin_thermal.py::test_the_certificate_still_steps_the_nodes_as_nodes_restates`.
+  - Evidence:
+    - the twin matches the independent oracle within its own error bound
+      (`test_the_twin_trajectory_matches_the_independent_oracle`);
+    - accepted instructions stay inside `loop_up`, `hall_up` and `f_rate`
+      (`test_accepted_instructions_stay_inside_the_certified_limits`).
+
+### D197 — The twin's battery: kernel-segment replay at one second, no edit to the kernel
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-TWIN-01). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** Option (a), "kernel-segment replay".
+  - **The clock.** The twin runs a 1 s simulated clock. A register write takes effect from the next whole
+    second.
+  - **The kernel call.** At each minute boundary, and at any change of setpoint, the twin calls
+    `gridq.adequacy.kernel.run_kernel` once:
+    - one draw, one minute, `fine=True`, `skip=False`;
+    - a `Trace`, and `soe0_j` set to the present state of energy.
+
+    It then consumes `Trace.soe_after` one entry per second.
+  - **Setpoint encoding, after clamping to the ratings.**
+    - Discharge `S`: `permit = net - S`, `cover_cap = S`.
+    - Charge `C`: `charge_cap = C`, `permit = net + C`, target = usable J.
+    - Idle: caps and target 0.
+    - Always: merchant 0, floor 0, no events, no recharge metrics.
+  - **The load** is the same `LoadSource` with an explicit `draw_index`. There is no default draw and no
+    medoid.
+  - **The meter.** Import is `facility - cooling reduction + (grid - ac)`. One meter function,
+    `meter_joules`, holds the only restated quantisation lines. The state of energy comes only from
+    `Trace`.
+  - **`Trace` is promoted to a supported read interface** of the kernel.
+  - **The twin obeys its setpoints.** It reports import-limit exceedance; it does not enforce the limit.
+- **Reason.**
+  - Equality with the design-time model is then true by construction and checkable to the joule.
+  - `kernel.py`, which the parallel SITE work packages edit, is not touched.
+- **Alternatives considered.**
+  - (b) A separate 1 s battery model. This would be a second implementation whose agreement could only be
+    a tolerance.
+  - (c) Adding a step API to the kernel now. This edits a file other branches are changing.
+- **Consequences.**
+  - Follow-up, after SITE-05/06 merge: add `ac_j`/`grid_j` to `Trace`, which removes the meter's copy.
+  - The tests in `tests/site_twin/test_twin_electrical.py` give:
+    - encoded equality per second;
+    - native-policy equality;
+    - mid-minute changes equal to chained kernel runs;
+    - meter invariants;
+    - an AST check that the state of energy comes only from `Trace`;
+    - the coarse 60 s path within 60 J per active minute.
+
+### D196 — The device boundary: real Modbus TCP, a separate reference gateway, commissioning as data
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-TWIN-01). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** Option B, amended.
+  - **The twin's wire.** The twin (`gridq.site_twin`) serves real Modbus TCP on 127.0.0.1 from a
+    Neura-declared SYNTHETIC register map. Every value is an int64 in four big-endian registers, in IC-14
+    canonical units.
+  - **The gateway** is a new sibling package, `gridq.edge_southbound`, built on the standard library and
+    `gridq.contracts` only. It holds a Modbus client, a poller and a batch sealer, and takes its clock by
+    injection.
+  - **Descriptors are commissioning data, not gateway code.** The gateway copies finished
+    `SeriesDescriptor`s verbatim, plus a wire binding (unit, table, address, width).
+    - The twin's commissioning set declares `simulated`, with the register coordinates in the address, and
+      `synthetic_fixture`.
+    - A real site's set declares `modbus_tcp`.
+  - **The write allow-list is injected as data.** The harness passes the classes from
+    `write_bindings(stage, mode)`. A refused write sends zero bytes.
+  - **Sealing.** The twin never seals telemetry. The gateway seals as `edge_acquisition`, with
+    `receipt_lag_ms` not applicable.
+  - **Limits.**
+    - Only the Modbus conduits are covered (battery C3, the site meter, read-only facility and cooling).
+    - ANM enters as scenario input to the IC-5 reference edge.
+    - The gateway is a reference: it has no reconnect, store and forward, or fail-safe, and no northbound
+      IC-5 transport of batches.
+    - The twin serves SYNTHETIC sites only.
+- **Reason.**
+  - Acceptance 1 ("no twin-specific code path") is then a property of the gateway's imports and arguments,
+    and it can be proved structurally.
+  - The edge reaches the twin the way it reaches any site: over the same protocol, from the same kind of
+    commissioning data.
+- **Alternatives considered.**
+  - (A) An in-process device interface that the twin implements. The "gateway" would be twin-aware by
+    construction.
+  - (C) SunSpec models. A vendor model text is a person-held ask, and it would be reproduced from memory.
+- **Consequences.** The tests in `tests/site_twin/test_twin_gateway.py` give:
+  - the import closure, by AST and in a fresh interpreter;
+  - a no-branch lint;
+  - an independent responder written in the tests, driven by the same gateway from a `live` / `modbus_tcp`
+    set, with `check_batch` passing in both runs;
+  - byte-identical request streams;
+  - constructor opacity;
+  - allow-list refusal with zero bytes sent;
+  - the IC-5 reference loop reaching the twin.
+
+### D179 — The thermal turn-down limit is catalogued but not applied, and the catalogue states which path applies each constraint
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-SIZE-02). Executed for Olly.
+- **Context.** WP-SIZE-02 lists thermal limits in the shared set. The battery MILP has no cooling
+  variable. The rolling-horizon MPC solves each window through the annual build with the same
+  `DispatchProblem` (its descriptors included), but never with the export overlay.
+- **Decision.** `gridq.constraint_library.thermal` holds the constraint `thermal_turn_down_limit`
+  (`turn_down_t ≤ deliverable_kw(surface, t, duration)`, read from the IC-11 surface by the contract's own
+  `query_at`; an `unavailable` or `unknown` cell gives 0 kW with its status beside it, never an invented
+  number) and the row builder. Its catalogue entry states `applied_by=()`. `export_limit` states
+  `("annual_milp",)` (the MPC runs behind the meter); every other constraint, the two commitment rows
+  included (measured: each MPC window whose span meets a committed window builds
+  `availability_reserve_aggregate` and `held_state_of_energy_<id>`), states both paths. The catalogue says
+  what is applied; nothing is implied.
+- **Tests.** `tests/test_constraint_library.py::test_thermal_limits_are_read_from_the_ic11_surface`,
+  `::test_every_roadmap_family_is_catalogued`, `::test_each_mpc_window_builds_its_constraints_from_the_library`.
+- **Direction of effect.** None on any figure.
+- **Alternatives considered.** Add a cooling variable to the battery MILP now (rejected: a new resource in the
+  dispatch is WP-SIZE-03/A5 scope and would move the golden pins). Leave thermal out of the library
+  (rejected: B2 and A5 must take it from one place when it is applied).
+- **Consequences.** When a cooling resource enters the model it calls `add_turn_down_rows`, and its
+  catalogue entry gains the paths that apply it (a minor library release). The MPC's export overlay, if
+  B2-02 needs one, would move `export_limit` the same way.
+
+### D178 — `OptimisationResult.constraint_library`: an optional stamp in IC-12 3.2.0, set by every engine, kept out of `input_hash`
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-SIZE-02). Executed for Olly.
+- **Context.** The acceptance requires the library version in every `OptimisationResult`, a frozen IC-12
+  model.
+- **Decision.** `OptimisationResult` gains `constraint_library: ConstraintLibraryRef | None = None`
+  (`gridq.schemas.constraint_library`: `library_id`, `library_version`, `library_hash`, sorted unique
+  `constraint_ids`; the members restate IC-3's `ConstraintLibraryPin`). Released as **IC-12 3.2.0**, an
+  additive minor on the D79 template: the three `v3.1.0` files archived at their tagged SHA-256, `v3.2.0`
+  rendered, `SiteModel` byte-identical, `QuoteRecord` moved only through the embedded result.
+  1. **Optional in the schema, obligatory for an engine.** The member is absent from every dump while
+     unset (`omit_unset`, the 2.0.0 rule), so every 3.1.0 payload reads with the same bytes. The
+     obligation is enforced where it belongs, on producers: every `OptimisationResult(...)` in `src`
+     passes it (AST test), and the engine conformance bar checks
+     `provenance.constraint_library_stamped` on every engine result.
+  2. **Every producer stamps it.** The sizer's per-candidate result (`sizing/sizer.py`), the MILP
+     engine's no-spec result (`optimisation/engine.py`), the baseline (`engine/baseline.py`, which solves
+     nothing: its stamp names the set any dispatch from that build applies) and the demo's no-spec result
+     (`app/demo.py`). `model_copy` and the underwriting post-pass (`model_validate` of the result's own
+     members) carry it through.
+  3. **Out of `input_hash`.** The library is code. `code_version` already pins it through `run_id`, and
+     `input_hash` excludes `code_version` so that it answers "did an input change?". Hashing the stamp
+     would move `input_hash` on a library edit that moved no input, which is the defect that exclusion
+     exists for. `quotes.assembly._canonical_result_dump` excludes it. Finance's `case_id` hashes the
+     whole result, which already carries `code_version`, so it is unchanged in kind (finance not touched).
+- **Tests.** `tests/contracts/test_ic12_chassis.py::test_3_2_0_is_3_1_0_plus_the_stated_optional_members`,
+  `::test_the_3_2_0_stamp_is_one_closed_definition_mirroring_the_ic3_pin`,
+  `::test_a_3_1_0_reader_refuses_a_payload_that_sets_the_3_2_0_stamp`,
+  `::test_an_existing_run_input_result_and_record_keep_their_bytes`;
+  `tests/contracts/test_schema_archive.py::test_the_archive_pins_every_tagged_file`;
+  `tests/test_constraint_library.py::test_every_result_constructed_in_src_is_stamped`,
+  `::test_the_sizer_stamps_each_candidate_result`, `::test_the_baseline_and_underwriting_engines_stamp_their_results`,
+  `::test_the_milp_engine_stamps_its_no_spec_result`, `::test_the_demo_no_spec_result_is_stamped`,
+  `::test_the_conformance_bar_refuses_an_engine_that_does_not_stamp`, `::test_the_stamp_never_moves_the_run_identity`;
+  `tests/test_optimisation_contract_conformance.py::test_engine_conforms` (baseline and MILP).
+- **Direction of effect.** None on any figure or identity hash.
+- **Alternatives considered.** A required member, a major (rejected: every 3.1.0 result and record would be
+  refused, and nothing about them is wrong). The version in `SolverMetadata.model_version` (rejected: that
+  string names the dispatch formulation and enters `input_hash`; overloading it hides the library hash).
+  Hash the stamp into `input_hash` (rejected, point 3).
+- **Consequences.** IC-12 is at 3.2.0; a 3.1.0 reader refuses a stamped result, as for every minor here. Tag
+  `contracts/ic12-chassis/v3.2.0` is created at the integration merge.
+
+### D177 — Library identity: a semantic version, a source hash, an append-only release record, and the IC-3 pin built from them
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-SIZE-02). Executed for Olly.
+- **Context.** A version string alone can be left unbumped after an edit; a hash alone tells a reader
+  nothing about compatibility. IC-3 (D88/D89) already pins `library_version` + `library_hash` +
+  `constraint_ids` in an envelope and compares them at dispatch.
+- **Decision.** `LIBRARY_VERSION` (now `1.0.0`) is semver: patch for a change that moves no row, bound or
+  default; minor for an added constraint; major for any change to an existing constraint's rows, bounds or
+  defaults. `library_hash()` is the SHA-256 of every module in the package except `_releases.py` (by sorted
+  name; name, NUL, text with newlines normalised, NUL). `_releases.RELEASES` is append-only and pins the
+  hash each version had, and a test fails when the source moves without a new version and entry.
+  `library_ref()` is the result stamp; `library_pin()` the IC-3 pin the envelope exporter (WP-SIZE-08) writes;
+  `check_envelope()` is IC-3's `check_constraint_library` against this build.
+- **Tests.** `tests/test_constraint_library.py::test_the_released_hash_is_the_source_hash`,
+  `::test_the_current_version_is_the_newest_release`, `::test_the_hash_covers_every_module_but_the_release_record`,
+  `::test_the_stamp_and_the_ic3_pin_state_the_same_library`,
+  `::test_live_dispatch_matches_an_envelope_sized_with_this_library`, `::test_the_stamp_refuses_a_malformed_library`.
+- **Direction of effect.** None.
+- **Alternatives considered.** Hash the whole `gridq` tree (rejected: it would move on every unrelated edit,
+  so "same library" would never be provable across commits). Use the git commit (rejected: not available in
+  every runtime, and identical constraint code would differ by commit).
+- **Consequences.** Any edit to a library module is a release. Live dispatch can prove it runs the constraint
+  set an envelope was sized with.
+
+### D176 — `gridq.constraint_library`: what the shared set holds, and the contracts-only boundary
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-SIZE-02). Executed for Olly.
+- **Context.** NEW-SIZE-LIB: the live MPC (B2-02) must apply the same constraint set as the sizer (A5). The
+  set lived inside `optimisation/milp_solver.py`, with the import limit and the warranty cap written again
+  in `mpc_solver.py` and the import limit in `two_stage.py`.
+- **Decision.** One package, `gridq.constraint_library`, with a module per family: `connection` (import
+  limit min(MIC, ASC), the power-factor de-rating, the charge, discharge and export bounds, the export
+  inverter row, the reactive screen, the inverter P-Q and connection kVA octagons), `resilience` (the
+  forced load-service draw and the pre-window state-of-energy rows), `soc` (the window, its bounds, the
+  usable-energy disclosure, the rolling-horizon start check), `warranty` (the ceiling lookup, the cap, the
+  row, the disclosure), `commitments` (the kind registry, the calendar mask, the deliverable envelope,
+  the compiler) and `thermal` (D179), plus a `catalogue` of the eleven constraint ids.
+  1. **The library holds algebra, row names and disclosure text; the caller resolves every number.**
+     Release reads (`maybe`/`numeric`), the provisioning derivation (`gridq.sizing.provisioning`) and
+     the ancillary throughput stay in the solver, which hands the library numbers and arrays.
+  2. **Boundary.** The library imports only `gridq.contracts`, the IC-12 chassis in `gridq.schemas`,
+     itself, the standard library, numpy, pandas and xarray. Proven by an AST scan of every module (lazy
+     imports included) and by a fresh interpreter whose loaded GridQ modules are the contracts and
+     chassis only. Neither `gridq.contracts` nor `gridq.schemas` imports the library.
+  3. **Pure refactor.** The arithmetic, row names and creation order are unchanged. The optimisation
+     package keeps its old private names as aliases of the library's objects (tests and callers read
+     them), and `optimisation._assumptions.ceiling_value_for_duration` is a re-export.
+- **Tests.** `tests/test_constraint_library.py::test_the_library_imports_contracts_only`,
+  `::test_the_library_loads_no_workstream_module_transitively`, `::test_the_boundary_scan_has_teeth`,
+  `::test_the_contracts_never_import_the_library`, `::test_the_annual_milp_builds_its_constraints_from_the_library`,
+  `::test_each_mpc_window_builds_its_constraints_from_the_library`,
+  `::test_the_sizer_search_box_reads_the_library_import_limit`,
+  `::test_the_optimisation_package_reads_the_library_not_a_copy`; the golden tier,
+  `tests/test_determinism_golden.py`, unedited and green. Measured: every linopy model built by seven
+  dispatch test modules (410 models: annual MILP, provisioning, commitments, reactive, MPC windows) wrote
+  a byte-identical LP file before and after the extraction.
+- **Direction of effect.** None.
+- **Alternatives considered.** Let the library read the `AssumptionLibrary` itself (rejected: that is
+  workstream code, and the B2 runtime will not carry a release object). Keep the MPC's own copies of the
+  limit and the cap (rejected: the duplication is the defect NEW-SIZE-LIB names).
+- **Consequences.** A change to a dispatch constraint is a library release (D177), visible on
+  every result it produces (D178).
+
 ### D175 — Reconciliation of the five WP-SITE-04 rulings
 
 - **Date:** 2026-11-26

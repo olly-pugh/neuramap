@@ -496,8 +496,8 @@ MUTATIONS = [
     ),
     (
         "no capability is refused direction_not_offered",
-        "    if isinstance(grid, NoTurnUpCapability):\n        return InstructionCheck(\n",
-        "    if False:\n        return InstructionCheck(\n",
+        "    if isinstance(grid, NoTurnUpCapability):\n        return TurnUpCheck(ok=False",
+        "    if False:\n        return TurnUpCheck(ok=False",
         "test_no_turn_up_capability_is_valid_and_distinct_from_unknown",
     ),
     (

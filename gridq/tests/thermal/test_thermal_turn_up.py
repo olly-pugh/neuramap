@@ -12,6 +12,7 @@ binding limits (4). The surfaces are the plant model's (5).
 
 from __future__ import annotations
 
+import dataclasses
 from datetime import UTC, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -39,7 +40,8 @@ from gridq.contracts.thermal_flex import (
     check_turn_up_instruction,
     turn_up_ref,
 )
-from gridq.thermal.admission import STALE_MIN, MeasuredState, admit
+from gridq.thermal.admission import STALE_AFTER, MeasuredState, admit, predicted_minima
+from gridq.thermal.plant import SETTLE_MARGIN_K
 from gridq.thermal.turn_up import u_cap_up
 
 QUICK = ("slot_light_low_t", "slot_heavy_high_t")
@@ -406,6 +408,74 @@ def test_a_pre_cool_that_would_take_the_measured_point_below_the_band_is_refused
     assert breach.mean() > 0.5
 
 
+#: A binding floor 0.55 K under the baseline band (SYNTHETIC: a stricter SLA floor than the
+#: fixture's 18.0 °C), and a loop band widened to 7.0 °C so that the loop cannot bind first.
+TIGHT_FLOOR_C = 21.45
+WIDE_LOOP_MIN_C = 7.0
+
+
+def test_a_pre_cool_that_would_take_the_inlet_below_the_binding_floor_is_refused() -> None:
+    """Acceptance (4) on the measured point itself. In the base plant the loop band binds before
+    the inlet, so here admission reads the base certificate with the binding floor raised to
+    `TIGHT_FLOOR_C` and the loop band widened: the inlet guard is the only one that can bind.
+    From a cold hall (inlet 22.0 °C, loop 10.5 °C) each on-curve pre-cool whose predicted inlet
+    crosses the floor is refused ``it_safety_limit`` and every other one is admitted; from rest
+    all are admitted. The oracle, from the same state at the worse end of the baseline band,
+    confirms that some refused pre-cool takes the inlet below the floor and that no admitted
+    one does."""
+    surface, up = fx.built("base").surface, tu.built_up("base")
+    assert up.certificate is not None
+    cert = dataclasses.replace(
+        up.certificate,
+        plant=dataclasses.replace(
+            up.certificate.plant, hall_floor_c=TIGHT_FLOOR_C, loop_min_c=WIDE_LOOP_MIN_C
+        ),
+    )
+    raw = fx.RAW
+    picked = [r for r, _ in _starts(60, 2) if _safe_start(r)][:30]
+    w0, inlet = 0.5, raw["inlet_lo"]
+    refused: list[tu.Run] = []
+    admitted: list[tu.Run] = []
+    for run in picked:
+        i = _instruction(run.start_index, run.offset, run.duration, run.kw)
+        assert check_turn_up_instruction(surface, up.turn_up, i).ok
+        rest = MeasuredState(
+            at=i.start,
+            inlet_tenths_c=round(raw["inlet_hi"] * 10),
+            loop_tenths_c=round(raw["setpoint"] * 10),
+        )
+        cold = MeasuredState(
+            at=i.start,
+            inlet_tenths_c=round(inlet * 10),
+            loop_tenths_c=round((raw["setpoint"] + w0) * 10),
+        )
+        none = not_applicable("none")
+        assert admit(surface, up.turn_up, cert, i, rest, none, i.start).ok
+        got = admit(surface, up.turn_up, cert, i, cold, none, i.start)
+        low = predicted_minima(surface, cert, i, cold)
+        assert low is not None and low.loop_c > WIDE_LOOP_MIN_C + SETTLE_MARGIN_K
+        if low.inlet_c < TIGHT_FLOOR_C + SETTLE_MARGIN_K:
+            assert got.reasons == (ResponseReason.IT_SAFETY_LIMIT,), (run, got.reasons)
+            refused.append(run)
+        else:
+            assert got.ok, (run, got.reasons)
+            admitted.append(run)
+    assert len(refused) >= 5 and len(admitted) >= 5
+
+    def inlet_min(runs: list[tu.Run]) -> np.ndarray:
+        n = len(runs)
+        kw = np.array([float(r.kw) for r in runs])
+        dur = np.array([r.duration for r in runs])
+        a0 = np.full(n, inlet - raw["inlet_lo"])
+        out = simulate(
+            raw, tu.runs_for("base", runs, kw, dur, int(dur.max()) + 240, np.full(n, w0), a0)
+        )
+        return np.asarray(raw["inlet_lo"] + out.inlet_dev_min - out.tol_k)
+
+    assert (inlet_min(refused) < TIGHT_FLOOR_C).any()
+    assert (inlet_min(admitted) + 2 * SETTLE_MARGIN_K >= TIGHT_FLOOR_C).all()
+
+
 def test_admitted_pre_cools_from_cold_measured_states_stay_inside_the_band() -> None:
     """Admission is sound: from seeded cold measured states, every pre-cool it admits stays
     within the loop band, the binding minimum, the humidity floor and the rate limit in the
@@ -487,7 +557,7 @@ def test_unknown_or_stale_telemetry_and_a_running_payback_are_refused() -> None:
         i,
         old,
         not_applicable("none"),
-        i.issued_at + timedelta(minutes=STALE_MIN + 1),
+        i.issued_at + STALE_AFTER + timedelta(minutes=1),
     )
     assert stale.reasons == (ResponseReason.TELEMETRY_LOSS,)
     fresh = MeasuredState(

@@ -1252,6 +1252,13 @@ Append-only. One entry per work session, newest at the bottom. Append via `gridq
 - **Remaining tasks:** Next: merge roadmap/wp-ops11-mw, then wp-tel01-ic14, wp-edge02-zones, wp-site08-orch, wp-therm03-plant, wp-site04-adequacy, wp-size02-library, wp-uw05-tiers.
 - **Warnings for next person:** Nothing imports gridq.underwriting.eligibility yet; the CLI and app wiring is a later WP.
 
+### 2026-11-26 19:31 — Olly
+- **Summary:** WP-SIZE-02: extracted the dispatch constraint set into gridq.constraint_library 1.0.0 (connection, resilience, soc, warranty, commitments, thermal + catalogue; imports contracts only). MILP, every MPC window, the MPC's own connection clip and warranty cap, and the sizer search box build from it; 410 LP models byte-identical before/after; golden unchanged. OptimisationResult.constraint_library stamp = IC-12 3.2.0 (v3.1.0 archived), excluded from input_hash, checked by engine conformance. D176..D179 (renumber at merge). Open: tag contracts/ic12-chassis/v3.2.0 at merge; thermal row not applied (no cooling variable); WP-SIZE-08 exporter to write library_pin().
+- **Files changed:** —
+- **Tests run:** —
+- **Remaining tasks:** —
+- **Warnings for next person:** —
+
 ### 2026-11-26 19:40 — Olly
 - **Summary:** Integration: WP-OPS-11 (roadmap/wp-ops11-mw, 95ecef5, demonstrator MW options pack) merged into roadmap/p1-foundations. Placeholders OPS11-1..5 took D143-D147; the pack was re-rendered (hashes unchanged, only the header's D-ids moved). A 101-character docstring line in gridq/ops/__init__.py was rewrapped.
 - **Files changed:** src/gridq/ops/{__init__,demonstrator_mw,mw_bindings,mw_definitions,mw_draft,mw_formula,mw_grant_text}.py, tests/ops/{_mw_support,test_demonstrator_mw,test_mw_bindings,test_mw_formula,test_mw_grant_text}.py, docs/ops/demonstrator_mw_options.md, docs/{decisions,changelog}.md.
@@ -1293,5 +1300,68 @@ Append-only. One entry per work session, newest at the bottom. Append via `gridq
 - **Tests run:** fast tier 7035 passed, 115 skipped, 0 failed; tests/test_adequacy_*.py and tests/governance 324 passed; python -m gridq.contracts --check exit 0; ruff check clean; ruff format --check src tests clean; mypy 275 files clean.
 - **Remaining tasks:** Next: merge wp-size02-library (IC-12 3.2.0), wp-uw05-tiers (IC-12 3.3.0).
 - **Warnings for next person:** None new.
+
+### 2026-11-26 23:05 — Olly
+- **Summary:** Integration: WP-SIZE-02 (roadmap/wp-size02-library, ebc9ba8, shared constraint library gridq.constraint_library 1.0.0 and the IC-12 3.2.0 library stamp on OptimisationResult) merged into roadmap/p1-foundations. Placeholders SIZE02-1..4 took D176-D179; because the library hash covers its docstrings, gridq.constraint_library is released as patch 1.0.1 (1.0.0 kept unedited in _releases.RELEASES). Archived v3.1.0 pins checked against the v3.1.0 tag; tag contracts/ic12-chassis/v3.2.0 created on this merge and pushed. Contracts README/CHANGELOG kept both sides (22 archived files, 21 contract tags); CLAUDE.md §7 chassis line cites D178.
+- **Files changed:** src/gridq/constraint_library/*, src/gridq/schemas/{chassis,constraint_library,optimisation,__init__}.py, src/gridq/optimisation/{milp_solver,mpc_solver,two_stage,engine,_assumptions}.py, src/gridq/contracts/{__main__,__init__}.py, src/gridq/contracts/{README,CHANGELOG}.md, src/gridq/contracts/schemas/ic12_*.v3.2.0.schema.json, tests/contracts/{test_ic12_chassis,test_schema_archive}.py, tests/test_constraint_library.py, CLAUDE.md, docs/{decisions,changelog}.md.
+- **Tests run:** fast tier 7087 passed, 115 skipped, 0 failed; golden 5 passed; tests/contracts, tests/test_constraint_library.py and tests/governance 2773 passed, 14 skipped (after the 1.0.1 release; the stamp test now restores the extension registries it touches); python -m gridq.contracts --check exit 0; ruff check clean; ruff format --check src tests clean; mypy 286 files clean.
+- **Remaining tasks:** Next: merge wp-uw05-tiers as IC-12 3.3.0 (archive 3.2.0; the 3.3.0 quote schema carries both this stamp and UW-05's ledger). IC-3 minor still needed before WP-SIZE-08 exports from a 3.x quote.
+- **Warnings for next person:** Any edit to gridq.constraint_library is a release (LIBRARY_VERSION + _releases.RELEASES).
+
+### 2026-11-26 23:50 — Olly
+- **Summary:**
+  - WP-TWIN-01 (branch neura/wp-twin01) releases `site_twin` (spec B7-01). `gridq.site_twin` is a
+    SYNTHETIC-only electrical, BESS and thermal twin serving real Modbus TCP on loopback.
+  - `gridq.edge_southbound` is a reference edge gateway (stdlib and contracts only) that polls it and
+    seals IC-14 batches.
+  - The battery replays `run_kernel` segments (state of energy only from `Trace`).
+  - The cooling steps the certificate's exact node solution, via the new `gridq/thermal/nodes.py`, and
+    moves only under an accepted IC-11 instruction.
+  - Placeholders D196..3 are for the integrator to renumber.
+- **Files changed:**
+  - new: src/gridq/site_twin/*, src/gridq/edge_southbound/*, src/gridq/thermal/nodes.py,
+    tests/site_twin/*;
+  - docs/{decisions,changelog}.md.
+  - No existing source file is edited.
+- **Tests run:**
+  - fast tier 6711 passed, 190 skipped, 0 failed (1499 s under the serial lock);
+  - tests/site_twin 26 passed (gateway ~10 s, electrical ~2 s, thermal ~24 s; all stay in the fast tier);
+  - python -m gridq.contracts --check exit 0;
+  - ruff check clean on touched files;
+  - ruff format --check clean;
+  - mypy clean.
+- **Remaining tasks:**
+  - Person-only asks: real OEM register maps or SunSpec model text; the meter registry (WP-TEL-04); the
+    DNP3 ANM and ThermaFlex adapter interfaces (AWAIT-19); a real site's plant and ambient data; the
+    ThermaFlex instruction transport.
+  - Follow-ups:
+    - add ac_j/grid_j to adequacy `Trace` after SITE-05/06 merge, which removes `meter_joules`' restated
+      lines;
+    - fold `certificate._sweep` onto `gridq.thermal.nodes`.
+- **Warnings for next person:**
+  - `test_the_certificate_still_steps_the_nodes_as_nodes_restates` is a deliberate tripwire on the
+    certificate's update lines. If THERM-05/12 edit them, update `nodes.py` to match, or fold it.
+  - The gateway is a reference only: no reconnect, store and forward, or fail-safe.
+
+### 2026-11-26 23:55 — Olly
+- **Summary:** WP-SITE-05: standby and on-site generation resources. New gridq.adequacy.onsite_generation_model 1.0.0 (gensets: MW, start time, fuel autonomy, permit/emissions run-hour limits, test-run schedule; co-located AD/EfW/PV as adequacy resources; spec A3-05). Run-hour ledger with a single grant choke point (RunLedger._grant) so limits are never exceeded; gridq.adequacy.required_bess_energy 1.0.0 (exact sequent-peak pass, with and without gensets); gridq.adequacy_result 1.1.0 sibling record emitted only when generation is given; size_floor(..., standby=) resolves DerivedFromStandby. Decisions D210..6 (number at merge). WP-SITE-04 golden hashes unchanged. IC-4 G10 inventoried (types only, next IC-4 minor).
+- **Files changed:** src/gridq/adequacy/{onsite,standby,required,result_v1_1}.py (new), src/gridq/adequacy/{__init__,floor,inputs,result,simulator}.py, src/gridq/contracts/IC4_INVENTORY.md, tests/{_onsite_support,test_onsite_generation,test_onsite_runhours,test_onsite_result,test_required_bess_energy}.py (new), tests/contracts/test_ic4_pin_and_inventory.py, docs/{decisions,changelog}.md.
+- **Tests run:** fast tier 6743 passed, 190 skipped, 0 failed (under the serial lock); python -m gridq.contracts --check exit 0; ruff check clean; ruff format --check on touched files clean; mypy 279 files clean.
+- **Remaining tasks:** Person-only data asks per site: genset ratings and start times; run-hour permits (MCPD, Specified Generator, other permit, planning) with caps, windows, what counts, and used hours with dates; fuel endurance or tank and burn curves, opening levels and resupply leads; test schedules; co-located output series; start contingency; detection and transfer times; and confirmation of the limit vocabularies (basis, window, counts).
+- **Warnings for next person:** G10 may clash with a gap number WP-SITE-06 adds in parallel; renumber at integration. A new input or output field is a new record version, never an edit to 1.0.0.
+
+### 2026-11-27 07:47 — Olly
+- **Summary:** WP-SITE-06 (neura/wp-site06 from neura/gridq@d22fe90): new package gridq.ramp_ridethrough releases ramp_ridethrough_screen (spec A3-03, A3-04). Ramp screen reads limits only from the IC-1 ramp terms (G99 10.3.4); RVC screen in three exact tiers against P28's 3 % steady-state limit at nominal V0; ride-through flag is a cited G99 obligation ledger (OEM PCS/PPC delivers, PSAL studies, Neura screens only; never a pass); PSAL handoff bundle against a closed, hashed catalogue (24 inputs, 7 RMS/EMT cases), each item Provided, Asked or NotApplicable. 50 cited clause constants from G99 Issue 2, P28 Issue 2 and Grid Code I6R33 (PDFs not committed; currency unconfirmed). Placeholders D199..6 for the integrator to renumber.
+- **Files changed:** src/gridq/ramp_ridethrough/*, tests/_ramp_ridethrough_support.py, tests/test_ramp_ridethrough_{ramp,rvc,frt,handoff,record}.py, docs/{decisions,changelog}.md
+- **Tests run:** fast tier 6787 passed, 190 skipped, 0 failed; 102 new tests pass; python -m gridq.contracts --check exit 0; ruff check and ruff format --check clean on touched files; mypy clean
+- **Remaining tasks:** Person-only: Olly confirms P28 Issue 2 currency and the NESO copy, no later G99 amendment to the cited clauses, the Grid Code revision vs I6R33, and ENA consent before reproducing text. PSAL confirms catalogue 1.0.0 (sha256:1571cc6f...b169b) by method agreement. Site data (minimum fault level, X/R, transformer data) are network-operator and customer asks.
+- **Warnings for next person:** StudyInputs binds FRT evidence by reference (frt_study_report, dno_frt_acceptance); evidence is never matched by search. A catalogue change is a new catalogue version and voids PSAL's confirmation.
+
+### 2026-11-27 12:36 — Olly
+- **Summary:** WP-THERM-05 (neura/wp-therm05, 19e5fa3): thermaflex_dc_controller with the IT-safety flexibility objective mode beside the comfort/cost mode. Clean-room (ADR-D7 (c)); no ThermaFlex code, documents or parameters. Thermal limits are hard constraints via a forward-invariant safe-set filter (exact one-minute path) under every flex instruction, forced event, fault and transition; comfort/cost mode passes the policy command through unchanged (golden-pinned trajectories). IC-11 1.1.0 unchanged. Placeholders D205..5 for the integrator. Timed alone under the lock: controller_safety 44.49 s, controller_mutations 32.41 s, comfort_cost 2.42 s, transitions 0.32 s, admission 0.29 s; all stay in the fast tier.
+- **Files changed:** src/gridq/thermal/{controller,safety_filter,comfort_cost,__init__}.py, tests/thermal/test_thermal_controller_{safety,admission,comfort_cost,transitions,mutations}.py, tests/thermal/_thermal_{closed_loop,harness}.py, docs/{decisions,changelog}.md
+- **Tests run:** fast tier 6751 passed, 190 skipped, 0 failed; tests/thermal and tests/governance 205 passed; five new modules 66 passed alone (81.7 s); 5 mutants all caught; python -m gridq.contracts --check exit 0; ruff check and ruff format --check clean on touched files; mypy 278 files clean.
+- **Remaining tasks:** Person-only: AWAIT-19 (fidelity to ThermaFlex's own comfort/cost mode, Karim / GridQ Ltd); model mismatch and sensor noise (WP-THERM-08); IC-11 late-receipt reason and revocation message (next IC-11 version, WP-THERM-12); event record on the wire (WP-THERM-07).
+- **Warnings for next person:** Fixtures are SYNTHETIC. Residual: a fault of a kept unit during a switch_off lockout is outside the guarantee. Run the controller mutation module only through serial.py.
 
 <!-- HANDOFF_ENTRIES:END -->
