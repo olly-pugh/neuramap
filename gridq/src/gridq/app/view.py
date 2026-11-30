@@ -512,7 +512,8 @@ def value_stack_island(vm: OutputViewModel) -> dict[str, Any]:
 
     Each stream becomes a stacked-bar segment under its category (priced floor / gated upside),
     carrying the raw ``annual_revenue_gbp`` (bar length) and pre-formatted £ / stream labels. The
-    totals are the view-model's own sums (`ContractedMerchantSplit`); nothing is summed here.
+    totals are the view-model's own sums (`ContractedMerchantSplit`); nothing is summed here. Every
+    £ label carries its revenue tier tag (WP-UW-05).
     """
     split = vm.split
     floor_segments = [
@@ -521,7 +522,8 @@ def value_stack_island(vm: OutputViewModel) -> dict[str, Any]:
             "kind": "floor",
             "stream": fmt.stream_label(r.stream),
             "revenue": r.annual_revenue_gbp,
-            "revenue_label": fmt.gbp(r.annual_revenue_gbp),
+            "revenue_label": f"{fmt.gbp(r.annual_revenue_gbp)} {r.tier_tag}",
+            "tier_tag": r.tier_tag,
         }
         for r in split.floor
     ]
@@ -531,7 +533,8 @@ def value_stack_island(vm: OutputViewModel) -> dict[str, Any]:
             "kind": "upside",
             "stream": fmt.stream_label(r.stream),
             "revenue": r.annual_revenue_gbp,
-            "revenue_label": fmt.gbp(r.annual_revenue_gbp),
+            "revenue_label": f"{fmt.gbp(r.annual_revenue_gbp)} {r.tier_tag}",
+            "tier_tag": r.tier_tag,
         }
         for r in split.upside
     ]
@@ -539,7 +542,7 @@ def value_stack_island(vm: OutputViewModel) -> dict[str, Any]:
         "available": bool(floor_segments or upside_segments),
         "segments": floor_segments + upside_segments,
         "floor_total": split.floor_total_gbp,
-        "floor_total_label": fmt.gbp(split.floor_total_gbp),
+        "floor_total_label": f"{fmt.gbp(split.floor_total_gbp)} {split.floor_tier_tag}",
         "upside_total": split.upside_total_gbp,
-        "upside_total_label": fmt.gbp(split.upside_total_gbp),
+        "upside_total_label": f"{fmt.gbp(split.upside_total_gbp)} {split.upside_tier_tag}",
     }

@@ -1393,6 +1393,7 @@ def create_app() -> FastAPI:
             ctx["upside"] = upside.portfolio_view(
                 power_kw, ctx["vm"].split.floor_total_gbp, ctx["vm"].split.upside_total_gbp
             )
+            ctx["upside_tags"] = upside.tier_tags(ctx["vm"].split, power_kw)
         if ctx["site"] is not None:
             from gridq.ingestion import build_ranked_data_asks
 

@@ -128,6 +128,8 @@ def render_html_report(
             _cashflows(vm),
             _dscr(vm.dscr, vm.sensitivities),
             _split(vm.split, drafter, vm.best_candidate),
+            # WP-UW-05: the tier of every register figure, with its full evidence ids.
+            _revenue_tiers_card(vm),
             _stream_assumptions_card(vm),
             # 2. The graphs.
             _graphs_card(vm, sizing_grid, dispatch_profile),
@@ -346,7 +348,10 @@ def _best_candidate(vm: OutputViewModel) -> str:
     rows = [
         ("Candidate power", escape(fmt.kw(bc.power_kw))),
         ("Candidate duration", escape(fmt.hours(bc.duration_hours))),
-        ("Priced-floor revenue measured", escape(fmt.gbp(bc.annual_revenue_gbp))),
+        (
+            "Priced-floor revenue measured",
+            f"{escape(fmt.gbp(bc.annual_revenue_gbp))}{fmt.tier_span(bc.revenue_tier_tag)}",
+        ),
         ("Recorded operating cost", _cost(bc.annual_operating_cost_gbp)),
         ("Recorded dispatch cost", _cost(bc.annual_dispatch_cost_gbp)),
         ("Revenue less recorded cost", _cost(bc.net_annual_gbp)),
@@ -354,7 +359,7 @@ def _best_candidate(vm: OutputViewModel) -> str:
     ]
     stream_rows = "".join(
         f"<tr><td>{escape(fmt.stream_label(r.stream))}</td>"
-        f'<td class="num">{escape(fmt.gbp(r.annual_revenue_gbp))}</td>'
+        f'<td class="num">{escape(fmt.gbp(r.annual_revenue_gbp))}{fmt.tier_span(r.tier_tag)}</td>'
         f"<td>{escape(_counted_in(r))}</td>"
         f"<td>{escape(fmt.titleise(r.firmness))}</td>"
         f"<td>{escape(r.gate_status or 'n/a')}</td></tr>"
@@ -617,7 +622,8 @@ def _split(
             f'{explainer}<p class="note">{escape(best_candidate.register_lead(fmt.gbp))}</p>'
         )
     floor_title = (
-        f"<h3>Contracted floor (priced): total {escape(fmt.gbp(split.floor_total_gbp))}</h3>"
+        f"<h3>Contracted floor (priced): total {escape(fmt.gbp(split.floor_total_gbp))}"
+        f"{fmt.tier_span(split.floor_tier_tag)}</h3>"
     )
     floor = (
         _stream_table(split.floor)
@@ -625,7 +631,8 @@ def _split(
         else '<p class="note">No firm/contracted streams in this run.</p>'
     )
     upside_title = (
-        f"<h3>Merchant upside (not priced): total {escape(fmt.gbp(split.upside_total_gbp))}</h3>"
+        f"<h3>Merchant upside (not priced): total {escape(fmt.gbp(split.upside_total_gbp))}"
+        f"{fmt.tier_span(split.upside_tier_tag)}</h3>"
     )
     upside = (
         _stream_table(split.upside)
@@ -652,7 +659,8 @@ def _stream_table(rows: tuple[StreamRow, ...]) -> str:
     for r in rows:
         out.append(
             f"<tr><td>{escape(fmt.stream_label(r.stream))}</td>"
-            f'<td class="num">{escape(fmt.gbp(r.annual_revenue_gbp))}</td>'
+            f'<td class="num">{escape(fmt.gbp(r.annual_revenue_gbp))}'
+            f"{fmt.tier_span(r.tier_tag)}</td>"
             f"<td>{escape(fmt.titleise(r.firmness))}</td>"
             f"<td>{escape(r.gate_status or 'n/a')}</td>"
             f"<td>{escape(_unlock_cell(r))}</td>"
@@ -939,7 +947,10 @@ def _stream_assumption_block(row: StreamAssumptionRow) -> str:
     """
     figures = _kv(
         [
-            ("Annual revenue on the record", escape(fmt.gbp(row.annual_revenue_gbp))),
+            (
+                "Annual revenue on the record",
+                f"{escape(fmt.gbp(row.annual_revenue_gbp))}{fmt.tier_span(row.tier_tag)}",
+            ),
             ("Counted in", escape(row.counted_in)),
             ("Firmness", escape(fmt.titleise(row.firmness))),
             ("Gate on the record", escape(row.gate_status)),
@@ -993,10 +1004,44 @@ def _stream_assumption_block(row: StreamAssumptionRow) -> str:
     else:
         shared = ""
     heading = (
-        f"{fmt.stream_label(row.stream)}: {fmt.gbp(row.annual_revenue_gbp)} a year, "
-        f"{row.counted_in.lower()}"
+        f"{fmt.stream_label(row.stream)}: {fmt.gbp(row.annual_revenue_gbp)} {row.tier_tag} a "
+        f"year, {row.counted_in.lower()}"
     )
     return f"<h3>{escape(heading)}</h3>{figures}{library}{approvals}{statements}{shared}"
+
+
+def _revenue_tiers_card(vm: OutputViewModel) -> str:
+    """WP-UW-05 "Revenue by tier": each register figure, its tier, full evidence ids, and why."""
+    view = vm.revenue_tiers
+    lead = (
+        f'<p class="lead">{escape(view.basis_sentence)}</p>'
+        f'<p class="note">{escape(view.legend)}</p>'
+    )
+    if not view.rows:
+        return _card(escape(view.heading), f'{lead}<p class="note">No revenue figure to tier.</p>')
+    totals = "".join(
+        f"<tr><td>{escape(t.tier_label)}</td>"
+        f'<td class="num">{escape(fmt.gbp(t.annual_revenue_gbp))}{fmt.tier_span(t.tier_tag)}</td>'
+        f'<td class="num">{t.streams}</td></tr>'
+        for t in view.totals
+    )
+    rows = "".join(
+        f"<tr><td>{escape(fmt.stream_label(r.stream))}</td><td>{escape(r.counted_in)}</td>"
+        f'<td class="num">{escape(fmt.gbp(r.annual_revenue_gbp))}{fmt.tier_span(r.tier_tag)}</td>'
+        f"<td>{escape(r.tier_label)}</td>"
+        f"<td><code>{'<br>'.join(escape(i) for i in r.tier.evidence_ids)}</code></td>"
+        f"<td>{_scrub(' '.join(r.reasons))}</td></tr>"
+        for r in view.rows
+    )
+    body = (
+        f"{lead}"
+        '<div class="scroll"><table><tr><th>Tier</th><th class="num">Annual revenue</th>'
+        f'<th class="num">Streams</th></tr>{totals}</table></div>'
+        '<div class="scroll"><table><tr><th>Stream</th><th>Counted in</th>'
+        '<th class="num">Annual revenue</th><th>Tier</th><th>Evidence ids</th><th>Why</th></tr>'
+        f"{rows}</table></div>"
+    )
+    return _card(escape(view.heading), body)
 
 
 def _stream_assumptions_card(vm: OutputViewModel) -> str:

@@ -20,7 +20,7 @@ import json
 from pathlib import Path
 
 from gridq.portfolio_requirements.report import build_report
-from gridq.portfolio_requirements.site_report import build_deck, build_info_pack
+from gridq.portfolio_requirements.site_report import STUDY_TIER_TAG, build_deck, build_info_pack
 from gridq.portfolio_requirements.sites import (
     CASES,
     EXPECTED_LEVERED,
@@ -57,7 +57,8 @@ def build_portfolio_summary() -> str:
             totals[case]["eq"] += r.equity
             cells += (
                 f'<td class="n">{c.capex_gbp / 1000:,.0f}k</td>'
-                f'<td class="n">{c.revenue_gbp / 1000:,.0f}k</td>'
+                f'<td class="n">{c.revenue_gbp / 1000:,.0f}k '
+                f'<span class="tier-tag">{STUDY_TIER_TAG}</span></td>'
                 f'<td class="n">{_pct(r.levered_irr)}</td>'
             )
         rows += f"<tr><td><strong>{label}</strong></td>{cells}</tr>"
@@ -67,7 +68,8 @@ def build_portfolio_summary() -> str:
         t = totals[case]
         trow += (
             f'<td class="n"><strong>{t["capex"] / 1000:,.0f}k</strong></td>'
-            f'<td class="n"><strong>{t["rev"] / 1000:,.0f}k</strong></td>'
+            f'<td class="n"><strong>{t["rev"] / 1000:,.0f}k</strong> '
+            f'<span class="tier-tag">{STUDY_TIER_TAG}</span></td>'
             f'<td class="n">—</td>'
         )
 
@@ -180,7 +182,7 @@ def build_register(site_key: str) -> tuple[str, dict[str, object]]:
             "",
             f"- Battery: {f'{c.bess_mw:g} MW / {c.bess_mwh:g} MWh' if c.bess_mw else 'none'}",
             f"- Solar: {f'{c.solar_kwp:g} kWp' if c.solar_kwp else 'none'}",
-            f"- Revenue year 1: £{c.revenue_gbp:,.0f}",
+            f"- Revenue year 1: £{c.revenue_gbp:,.0f} {STUDY_TIER_TAG}",
             f"- Capex: £{c.capex_gbp:,.0f}  ·  Opex: £{c.opex_gbp:,.0f}/yr",
             f"- Financing: {c.tier.name}",
             f"- Unlevered IRR **{_pct(r.unlevered_irr, 2)}**  ·  "
@@ -193,7 +195,7 @@ def build_register(site_key: str) -> tuple[str, dict[str, object]]:
             "",
         ]
         for n, v in sorted(c.revenue_lines.items(), key=lambda kv: -kv[1]):
-            md.append(f"  - {n}: £{v:,.0f}")
+            md.append(f"  - {n}: £{v:,.0f} {STUDY_TIER_TAG}")
         md.append("")
         pc = payload["cases"]
         assert isinstance(pc, list)

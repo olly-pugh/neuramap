@@ -135,6 +135,8 @@ align-items:center;gap:4px 12px;margin:4px 0 8px}
 .rslab{font-size:13px;line-height:1.3}
 .rsbar{min-width:60px}
 .rsval{font-size:13px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.tier-tag{font-size:11px;font-weight:400;opacity:.78;white-space:normal}
+.rsval .tier-tag{display:block;font-size:10px;text-align:right}
 svg.gqbar{display:block;width:100%;height:auto}
 svg.gqswatch{display:inline-block;width:16px;height:10px;vertical-align:baseline;margin-right:5px}
 .rsleg{font-size:11.5px;color:var(--neura-grey);margin:2px 0 6px}
@@ -1939,7 +1941,8 @@ def _stack_group(label: str, rows: Sequence[StreamRow], kind: str, scale: _Scale
         out.append(
             f'<div class="rslab">{escape(fmt.stream_label(row.stream))}{consent}</div>'
             f'<div class="rsbar">{_stream_bar(scale(row.annual_revenue_gbp), kind)}</div>'
-            f'<div class="rsval">{escape(fmt.gbp(row.annual_revenue_gbp))}</div>'
+            f'<div class="rsval">{escape(fmt.gbp(row.annual_revenue_gbp))}'
+            f"{fmt.tier_span(row.tier_tag)}</div>"
         )
     return "".join(out)
 

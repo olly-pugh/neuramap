@@ -68,6 +68,18 @@ identity hash moves. `QuoteRecord`'s schema moves only because it embeds the res
 `SiteModel` schema is byte-identical at 3.2.0. A 3.1.0 reader refuses a 3.2.0 result that carries
 the stamp, which is correct: it could not check it. The release name stays ``gridq_chassis_v3``.
 
+Version 3.3.0 (WP-UW-05, spec A6-03, D231, D239) is an additive minor of 3.2.0.
+Only `QuoteRecord`'s schema moved: it gained ``revenue_tiers``, the `RevenueTierLedger` that tags
+every revenue figure on the result firm/contracted, evidence-supported or conditional with the
+IC-4 evidence ids behind it (`gridq.schemas.revenue_tiers`). The member is optional, defaults to
+``None`` and is dropped from the canonical dump while unset; it is not part of ``input_hash``, so
+no ``quote_id`` moves. Nothing became required and no existing member, type or definition was
+removed or changed. The 3.3.0 `QuoteRecord` schema therefore carries both WP-SIZE-02's
+constraint-library stamp (through the embedded `OptimisationResult`) and WP-UW-05's ledger. The
+`SiteModel` and `OptimisationResult` schemas are byte-identical at 3.3.0, so every 3.2.0 payload is
+a 3.3.0 one with the same bytes. WP-UW-05 was first built as 3.2.0 on a branch cut before
+WP-SIZE-02; on this line it is 3.3.0. The release name stays ``gridq_chassis_v3``.
+
 The contract version is **not** `gridq.schemas.SCHEMA_VERSION`. That string is stamped on every
 instance and enters every ``run_id``, so moving it would re-mint every identity in the repo. The
 contract version is carried here and in the schema file names, the way `SizingGrid` versions its
@@ -99,14 +111,15 @@ __all__ = [
 ]
 
 CONTRACT_ID: Final = "IC-12"
-CONTRACT_VERSION: Final = "3.2.0"
+CONTRACT_VERSION: Final = "3.3.0"
 #: Versions this code reads. It writes the last. A 2.x *site* (2.0.0 or 2.1.0: the same site
 #: schema) is read only through `upgrade_site_2_to_3`, which needs the caller's statement of its
 #: tariff basis; a 2.1.0 `QuoteRecord` or `OptimisationResult` is a 3.0.0 one, byte for byte, and
 #: every 3.0.0 payload is a 3.1.0 one (an additive minor, WP-UW-17), and every 3.1.0 payload a
-#: 3.2.0 one (an additive minor, WP-SIZE-02).
-SUPPORTED_VERSIONS: Final = ("1.0.0", "2.0.0", "2.1.0", "3.0.0", "3.1.0", "3.2.0")
-GIT_TAG: Final = "contracts/ic12-chassis/v3.2.0"
+#: 3.2.0 one (an additive minor, WP-SIZE-02), and every 3.2.0 payload a 3.3.0 one (an additive
+#: minor, WP-UW-05).
+SUPPORTED_VERSIONS: Final = ("1.0.0", "2.0.0", "2.1.0", "3.0.0", "3.1.0", "3.2.0", "3.3.0")
+GIT_TAG: Final = "contracts/ic12-chassis/v3.3.0"
 #: The release this version belongs to (roadmap data product, WP-CORE-03); a major names a new one
 #: and a minor keeps it.
 RELEASE: Final = "gridq_chassis_v3"

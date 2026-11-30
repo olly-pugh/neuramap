@@ -36,6 +36,7 @@ from gridq.schemas import (
     OptimisationResult,
     QuoteMode,
     QuoteRecord,
+    RevenueTierLedger,
     ScenarioSensitivity,
     SiteModel,
     SizingGrid,
@@ -337,6 +338,7 @@ def _quote_warnings(
     financial_case: FinancialCase | None,
     extra_warnings: list[str] | None,
     sizing_grid: SizingGrid | None = None,
+    tiers: RevenueTierLedger | None = None,
 ) -> list[str]:
     """Aggregate honest, de-duplicated warnings from every layer of the run.
 
@@ -355,7 +357,7 @@ def _quote_warnings(
         warnings.extend(financial_case.warnings)
     # Disclosures precede the tally deliberately: a conflict or a blocking ask outranks a count.
     for disclosure in record_disclosures(
-        site, result, sizing_grid, recomputed_ask_count=_recomputed_ask_count(site)
+        site, result, sizing_grid, recomputed_ask_count=_recomputed_ask_count(site), tiers=tiers
     ):
         warnings.append(disclosure.text)
     if site.missing_data:
@@ -393,6 +395,7 @@ def assemble_quote_record(
     confidence_binding_factors: list[str] | None = None,
     study_basis: NamedBasis | None = None,
     scenario_id: str | None = None,
+    revenue_tiers: RevenueTierLedger | None = None,
 ) -> QuoteRecord:
     """Bind a finished run into a stamped `QuoteRecord`.
 
@@ -456,6 +459,12 @@ def assemble_quote_record(
        (validation_requirements.md §3). Wiring it needs ``generate_quote`` to take a ``scenario``,
        forward it to `run_financial_model`, then pass ``scenario_id=model.scenario_id`` here. Delete
        this warning when that lands.
+
+    ``revenue_tiers`` (WP-UW-05) is the engine's tier ledger
+    (`UnderwritingEngine.last_revenue_tiers`), persisted when it covers ``result`` exactly. Without
+    one, or with one that does not cover the result, the record carries CORE's ``not_assessed``
+    ledger: every pound conditional, never upgraded, and a mismatch is stated in the warnings rather
+    than failing the run (D45). Not in the canonical input, so no ``quote_id`` moves.
     """
     forecast_content_hash = forecast_ref.content_hash if forecast_ref is not None else None
     run_context = build_run_context(
@@ -472,6 +481,10 @@ def assemble_quote_record(
         SCHEMA_VERSION,
     )
 
+    tiers, tier_note = _revenue_tier_ledger(result, revenue_tiers, study_basis)
+    warnings = _quote_warnings(site, result, financial_case, extra_warnings, sizing_grid, tiers)
+    if tier_note is not None:
+        warnings.append(tier_note)
     return QuoteRecord(
         quote_id=f"quote_{run_context.run_id}",
         quote_mode=quote_mode,
@@ -508,5 +521,34 @@ def assemble_quote_record(
         status_history=[],
         # The grid is passed so the record's own sizing verdict and the conflict/unevidenced-claim
         # checks can be stated in the warnings; it changes no hashed field.
-        warnings=_quote_warnings(site, result, financial_case, extra_warnings, sizing_grid),
+        warnings=warnings,
+        revenue_tiers=tiers,
     )
+
+
+def _revenue_tier_ledger(
+    result: OptimisationResult,
+    supplied: RevenueTierLedger | None,
+    study_basis: NamedBasis | None,
+) -> tuple[RevenueTierLedger, str | None]:
+    """The ledger the record carries, and a note when the engine's had to be set aside."""
+    if supplied is not None:
+        problems = supplied.coverage_problems(result)
+        if not problems:
+            return supplied, None
+        reason = (
+            "the engine's revenue_tier_classifier ledger did not cover the result it was "
+            "attached to, so it was set aside and no evidence is taken as assessed"
+        )
+        note = (
+            "REVENUE TIERS (WP-UW-05): " + reason + " (" + "; ".join(problems) + "). Every pound "
+            "on this record is therefore tagged conditional; no figure moved."
+        )
+        return RevenueTierLedger.not_assessed(result, reason), note
+    priced_on = study_basis.basis_id if study_basis is not None else "the default basis"
+    reason = (
+        f"the engine that priced this run ({priced_on}) reported no revenue_tier_classifier "
+        "ledger: IC-4 evidence is assessed only by the underwriting_basis_v1 plug-in "
+        "(WP-UW-01, WP-UW-05), so no pound on this record is evidenced"
+    )
+    return RevenueTierLedger.not_assessed(result, reason), None

@@ -266,11 +266,15 @@ def _num(
     formatter: Callable[[float], str],
     reason: str = _NO_FIN,
     note: str = "",
+    tier_tag: str = "",
 ) -> str:
-    """One numeric row: the record's value formatted, or a reasoned *unavailable*."""
+    """One numeric row: the record's value formatted, or a reasoned *unavailable*.
+
+    ``tier_tag`` (WP-UW-05) follows a revenue figure: its tier and evidence ids.
+    """
     if value is None:
         return _kv(label, _na(reason), note)
-    return _kv(label, escape(formatter(value)), note)
+    return _kv(label, f"{escape(formatter(value))}{fmt.tier_span(tier_tag)}", note)
 
 
 def _txt(label: str, value: str | None, reason: str = _NO_FIN, note: str = "") -> str:
@@ -911,8 +915,16 @@ def _answer_parts(
             fmt.gbp,
             _NO_FLOOR,
             floor_note,
+            vm.split.floor_tier_tag,
         ),
-        _num("Merchant upside, held out", _upside_total(vm), fmt.gbp, _NO_UPSIDE, upside_note),
+        _num(
+            "Merchant upside, held out",
+            _upside_total(vm),
+            fmt.gbp,
+            _NO_UPSIDE,
+            upside_note,
+            vm.split.upside_tier_tag,
+        ),
         _num(
             "Price to the customer",
             vm.price.value_gbp_per_kwh,
@@ -934,18 +946,19 @@ def _answer_parts(
         )
     elif vm.spec.selection_status == "no_viable_configuration":
         floor_phrase = (
-            f"the record's priced floor totals {fmt.gbp_compact(vm.split.floor_total_gbp)} a year "
+            "the record's priced floor totals "
+            f"{fmt.gbp_compact(vm.split.floor_total_gbp)} {vm.split.floor_tier_tag} a year "
             "against the candidates the search evaluated"
         )
     elif _solver_alarm(vm) is not None:
         floor_phrase = (
             "the unsolved run reports a priced floor of "
-            f"{fmt.gbp_compact(vm.split.floor_total_gbp)} a year"
+            f"{fmt.gbp_compact(vm.split.floor_total_gbp)} {vm.split.floor_tier_tag} a year"
         )
     else:
         floor_phrase = (
             "the case rests on a priced floor of "
-            f"{fmt.gbp_compact(vm.split.floor_total_gbp)} a year"
+            f"{fmt.gbp_compact(vm.split.floor_total_gbp)} {vm.split.floor_tier_tag} a year"
         )
     exhibit = ex.figure(
         f"{verdict}: {floor_phrase}",
@@ -1337,7 +1350,7 @@ def _stream_rows(rows: Sequence[StreamRow], counted_in: str) -> list[Sequence[st
     return [
         _cells(
             fmt.stream_label(r.stream),
-            fmt.gbp(r.annual_revenue_gbp),
+            f"{fmt.gbp(r.annual_revenue_gbp)} {r.tier_tag}",
             counted_in,
             fmt.titleise(r.firmness),
             r.gate_status or "n/a",
@@ -1489,6 +1502,7 @@ def _best_candidate_exhibit(vm: OutputViewModel, ex: _Exhibits) -> str:
                 "Firm and contracted streams only, verbatim from the candidate's own cashflow "
                 "model. It is not the sum of the register below, which also lists held-out "
                 "streams.",
+                bc.revenue_tier_tag,
             ),
             _num(
                 "Recorded operating cost",
@@ -1522,7 +1536,7 @@ def _best_candidate_exhibit(vm: OutputViewModel, ex: _Exhibits) -> str:
     rows = [
         _cells(
             fmt.stream_label(r.stream),
-            fmt.gbp(r.annual_revenue_gbp),
+            f"{fmt.gbp(r.annual_revenue_gbp)} {r.tier_tag}",
             BEST_CANDIDATE_IN_FLOOR if r.in_priced_floor else BEST_CANDIDATE_HELD_OUT,
             fmt.titleise(r.firmness),
             r.gate_status or "n/a",
@@ -1684,7 +1698,7 @@ def _value_parts(vm: OutputViewModel, ex: _Exhibits) -> list[str]:
     biggest = _largest_priced(vm)
     stack_finding = (
         f"{fmt.stream_label(biggest.stream)} is the largest priced stream at "
-        f"{fmt.gbp_compact(biggest.annual_revenue_gbp)} a year"
+        f"{fmt.gbp_compact(biggest.annual_revenue_gbp)} {biggest.tier_tag} a year"
         if biggest is not None
         else "No stream is priced into the floor on this record"
     )
@@ -1732,6 +1746,7 @@ def _value_parts(vm: OutputViewModel, ex: _Exhibits) -> list[str]:
                 fmt.gbp,
                 _NO_FLOOR,
                 _floor_note(vm),
+                vm.split.floor_tier_tag,
             ),
             _num(
                 "Merchant upside (conditional + gated)",
@@ -1740,6 +1755,7 @@ def _value_parts(vm: OutputViewModel, ex: _Exhibits) -> list[str]:
                 _NO_UPSIDE,
                 "As this quote mode cites them: a gated stream the mode does not cite has no row "
                 "above and is not in this total.",
+                vm.split.upside_tier_tag,
             ),
         ]
     )
@@ -1849,14 +1865,50 @@ def _value_parts(vm: OutputViewModel, ex: _Exhibits) -> list[str]:
         ),
         ex.figure(
             stack_finding,
-            f"{stack_body}{totals}",
-            _source(vm, "optimisation_result.value_streams, gated_upside"),
+            f"{stack_body}{totals}{_revenue_tiers_block(vm)}",
+            _source(vm, "optimisation_result.value_streams, gated_upside, revenue_tiers"),
         ),
         # The owner's explicit ask: for EACH stream, the assumptions behind ITS figure. It sits
         # directly under the register so a reader meets a stream's pound and its basis together.
         _stream_assumptions_exhibit(vm, ex),
         ex.figure(cf_finding, cf_body, _source(vm, "financial_case.p50_cashflows / p90_cashflows")),
     ]
+
+
+def _revenue_tiers_block(vm: OutputViewModel) -> str:
+    """WP-UW-05 "Revenue by tier", inside the revenue exhibit it qualifies (no new exhibit
+    number): each register figure with its tier, full evidence ids and the reason."""
+    view = vm.revenue_tiers
+    head = (
+        f'<div class="grouplab">{escape(view.heading)}</div>{_p(view.basis_sentence)}'
+        f"{_p(view.legend)}"
+    )
+    if not view.rows:
+        return f"{head}{_p('No revenue figure on this record to tier.')}"
+    totals = _kv_table(
+        _num(
+            f"{t.tier_label.capitalize()} ({fmt.count(t.streams)} stream(s))",
+            t.annual_revenue_gbp,
+            fmt.gbp,
+            tier_tag=t.tier_tag,
+        )
+        for t in view.totals
+    )
+    rows = [
+        [
+            *_cells(
+                fmt.stream_label(r.stream),
+                r.counted_in,
+                f"{fmt.gbp(r.annual_revenue_gbp)} {r.tier_tag}",
+                r.tier_label,
+            ),
+            "<br>".join(escape(i) for i in r.tier.evidence_ids),
+            escape(" ".join(r.reasons)),
+        ]
+        for r in view.rows
+    ]
+    grid = _grid(("Stream", "Counted in", "Annual revenue", "Tier", "Evidence ids", "Why"), rows)
+    return f"{head}{totals}{grid}"
 
 
 #: The columns of the per-stream assumption table. Fixed here so the four artifacts cannot drift
@@ -1928,7 +1980,10 @@ def _stream_assumption_block(row: StreamAssumptionRow) -> str:
     )
     figures = _kv_table(
         [
-            _txt("Annual revenue on the record", fmt.gbp(row.annual_revenue_gbp)),
+            _txt(
+                "Annual revenue on the record",
+                f"{fmt.gbp(row.annual_revenue_gbp)} {row.tier_tag}",
+            ),
             _txt("Counted in", row.counted_in),
             _txt("Firmness", fmt.titleise(row.firmness)),
             _txt("Gate on the record", row.gate_status),
@@ -1937,8 +1992,8 @@ def _stream_assumption_block(row: StreamAssumptionRow) -> str:
         ]
     )
     heading = (
-        f"{fmt.stream_label(row.stream)}: {fmt.gbp(row.annual_revenue_gbp)} a year, "
-        f"{row.counted_in.lower()}"
+        f"{fmt.stream_label(row.stream)}: {fmt.gbp(row.annual_revenue_gbp)} {row.tier_tag} a "
+        f"year, {row.counted_in.lower()}"
     )
     return (
         f'<div class="grouplab">{escape(heading)}</div>'

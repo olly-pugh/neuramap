@@ -37,6 +37,7 @@ held-out stream is marked ``in_priced_floor=False`` with its gate. Each is pinne
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
 import pytest
@@ -58,6 +59,10 @@ COVENANT = 1.3
 #: basis, including the 2026-08-17 unlevered one) yet high enough to be a plain non-zero
 #: MEASUREMENT. This is the Bishops Cleeve Ash Plant shape, whose own measured floor was £1,463.15.
 UNVIABLE_BUT_MEASURED_REVENUE = 1_463.15
+#: That floor as a pack states it: the pounds, then their revenue tier tag (WP-UW-05), then "/yr".
+_MEASURED_PER_YEAR = re.compile(
+    re.escape(f"£{UNVIABLE_BUT_MEASURED_REVENUE:,.2f}") + r" \[tiers?: [^\]]+\]/yr"
+)
 
 #: Revenue high enough that candidates DO return capital, used only to prove the disclosure is
 #: scoped to no-spec runs rather than firing on every record.
@@ -383,8 +388,8 @@ def test_the_rendered_pack_states_what_the_best_candidate_earned(
     )
 
     assert "WHAT THE BEST EVALUATED CANDIDATE ACTUALLY EARNED" in html
-    # The measured floor itself, formatted as the pack formats it.
-    assert f"£{UNVIABLE_BUT_MEASURED_REVENUE:,.2f}/yr" in html
+    # The measured floor itself, formatted as the pack formats it, with its revenue tier (WP-UW-05).
+    assert _MEASURED_PER_YEAR.search(html), "the measured floor is not stated with its tier"
     # ...and the comparison stated as the subtraction it is, so a reader can redo it.
     assert "does NOT cover" in html
     assert "before capex, debt service and tax" in html
@@ -428,7 +433,7 @@ def test_the_disclosure_quotes_the_full_series_candidate_not_the_proxy(
 
     assert disclosure is not None
     assert "999,999.00" not in disclosure.text, "a proxy figure must never be quoted as measured"
-    assert f"£{UNVIABLE_BUT_MEASURED_REVENUE:,.2f}/yr" in disclosure.text
+    assert _MEASURED_PER_YEAR.search(disclosure.text)
 
 
 def test_the_disclosure_is_scoped_to_no_spec_runs(

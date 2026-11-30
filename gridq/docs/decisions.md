@@ -4,6 +4,166 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
 
 ---
 
+### D239 — On NeuraMap the ledger is IC-12 3.3.0, composed over WP-SIZE-02's 3.2.0
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-UW-05 port to NeuraMap).
+  Executed for Olly. It is not the owner's own words. Placeholder number, renumbered at merge.
+- **Context.** WP-UW-05 was built on NeuraEnergy/uk `roadmap/wp-uw05-tiers` (`8ba8801`) as IC-12 3.2.0
+  over 3.1.0, on a branch cut before WP-SIZE-02. On `neura/gridq` WP-SIZE-02 already holds 3.2.0
+  (`OptimisationResult.constraint_library`, D178), and the handoff log asked for UW-05 to land as 3.3.0
+  with the 3.2.0 files archived and the 3.3.0 quote schema carrying both features.
+- **Decision.** IC-12 3.3.0 is an additive minor of 3.2.0 that adds exactly UW-05's delta and nothing else:
+  one optional top-level `QuoteRecord.revenue_tiers` member and the four ledger definitions. The 3.3.0 files
+  are generated from the live models, not merged by hand. `SiteModel` and `OptimisationResult` 3.3.0 equal
+  their 3.2.0 files byte for byte (so the result keeps WP-SIZE-02's stamp unchanged); the 3.3.0 quote schema
+  equals the 3.2.0 quote schema plus UW-05's delta, and equals UW-05's branch-built 3.2.0 quote schema plus
+  WP-SIZE-02's delta (`ConstraintLibraryRef` and the embedded result's `constraint_library`), checked on
+  the port. The three 3.2.0 files are archived byte for byte and pinned by SHA-256 in `__main__.ARCHIVED`
+  and `TAGGED_IC12_V3_2_0`. The two features stay independent: the ledger tags the result's figures and
+  reads no stamp; the stamp stays out of `input_hash` and the ledger is not hashed, so no identity moves.
+  UW-05's branch-only tag `contracts/ic12-chassis/v3.2.0` is never created for it; the annotated tag
+  `contracts/ic12-chassis/v3.3.0` sits on the port commit, the first contract tag pushed to NeuraMap.
+- **Reason.** A shipped version number is never reused (3.2.0 already names WP-SIZE-02's files), and two
+  additive minors compose without a merged hand-written schema when each is a pure addition: generating
+  from the models makes the composition exact and the delta tests prove it.
+- **Alternatives considered.** Re-cut 3.2.0 to hold both features (rejected: it edits a released schema
+  and breaks the archive's byte pins). Release UW-05 as 4.0.0 (rejected: nothing became required; a major
+  would name a new release for an additive change). Fold the ledger onto `OptimisationResult` so one
+  schema moves (rejected by D231: it would move every result hash).
+- **Consequences.** `tests/contracts/test_ic12_chassis.py` pins the 3.2.0 → 3.3.0 delta
+  (`test_3_3_0_is_3_2_0_plus_the_stated_optional_members`), the down-level refusal and the composition
+  (`test_3_3_0_quote_record_carries_both_the_3_2_0_stamp_and_the_ledger`). The text "IC-12 3.2.0" in UW-05's
+  decisions, code comments and the pre-ledger render note now reads 3.3.0; the branch history in
+  NeuraEnergy/uk keeps 3.2.0.
+
+### D230 — Revenue tiers are a label on every pound, never a number
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-UW-05). Executed for Olly.
+- **Context.** Spec A6-03 asks that every pound be tagged firm/contracted, evidence-supported or conditional,
+  with its evidence id. The engine already decides what is in the priced floor (firmness, the WP-UW-01 gate).
+- **Decision.** The tier (`gridq.schemas.revenue_tiers.RevenueTier`) is a label. Classification moves no
+  pound, no firmness, no total and no identity hash; `classify_revenue` reads the result and returns a ledger
+  beside it. Strongest first: firm/contracted, evidence-supported, conditional. Every pound carries at least
+  one evidence id: a held id is the IC-4 `content_hash` (`sha256:<64 hex>`); a conditional pound names what
+  is missing as `missing:<STREAM>/<gap>`. Evidence is never invented: no object, no upgrade.
+- **Reason.** D57 holds that "conditional is a label on an enabled stream"; a tier that moved numbers would
+  be a second, unaudited gate. A label can never be the reason a figure changed.
+- **Alternatives considered.** Demote conditional pounds out of the floor (rejected: that is WP-UW-01's gate,
+  and doing it twice would make two gates disagree). A free-text "basis" string (rejected: not checkable).
+- **Consequences.** `test_the_tier_is_a_label_no_identity_or_figure_moves` pins it.
+
+### D231 — The ledger rides on the `QuoteRecord` (IC-12 3.3.0) and is derived, not authored
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2 (WP-UW-05). Executed for Olly.
+- **Decision.** `QuoteRecord.revenue_tiers: RevenueTierLedger | None` (optional, dropped while unset, not in
+  `input_hash`, so no `quote_id` moves). The ledger holds one `StreamTierBasis` per `MarketStream` in
+  catalogue order and one `RevenueTierLine` per figure on the result (value streams, then gated upside).
+  The lines must equal `derive_lines(streams, result)`, checked by the ledger and again by the record, so a
+  ledger cannot state a tier its own bases do not support nor tag a figure the record does not hold.
+  Released as **IC-12 3.3.0**, an additive minor of 3.2.0 (built as 3.2.0 over 3.1.0 on NeuraEnergy/uk
+  `roadmap/wp-uw05-tiers`; renumbered on the NeuraMap port because WP-SIZE-02 took 3.2.0, D239):
+  the three `v3.2.0` files archived at their SHA-256, `SiteModel` and `OptimisationResult` byte-identical,
+  four new definitions (`RevenueTier`, `RevenueTierLedger`, `RevenueTierLine`, `StreamTierBasis`).
+- **Reason.** Every renderer reads the record; a ledger on the record is the one source all of them share,
+  and it survives persistence and `gridq render`.
+- **Alternatives considered.** Recompute tiers at render time (rejected: the evidence objects are not on the
+  record, so a render could not reproduce the assessment). Put tiers on `ValueStreamResult` (rejected: moves
+  the `OptimisationResult` schema and every result hash).
+- **Consequences.** A 3.2.0 reader refuses a tiered record. The tag `contracts/ic12-chassis/v3.3.0` sits on
+  the NeuraMap port commit (D239).
+
+### D232 — Classified in the plug-in; CORE records "not assessed", never a guess
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2 (WP-UW-05). Executed for Olly.
+- **Decision.** The classifier (`gridq.underwriting.tiers`, release `revenue_tier_classifier`,
+  `TIER_POLICY_VERSION` 1.0.0, `TIER_POLICY_HASH` over the policy document with the rule-table hash inside)
+  lives in the `underwriting_basis_v1` plug-in, the only place IC-4 objects are in hand.
+  `UnderwritingEngine.apply` classifies its final result; the pipeline reads `last_revenue_tiers()` (typed:
+  anything but a ledger is ignored). Every other run carries `RevenueTierLedger.not_assessed`: every stream
+  conditional on `missing:<STREAM>/evidence_not_assessed`, with the reason stated. A record persisted
+  before 3.3.0 renders the same way (`viewmodel.tier_ledger`), as does a record whose ledger does
+  not tag its own result (reachable only through `model_copy`, which skips validation; a validated
+  record refuses one). A supplied ledger that does not cover its
+  result is set aside with a "REVENUE TIERS (WP-UW-05)" warning, not half-applied (D45: warn, do not block).
+- **Reason.** CORE never assesses evidence; saying so is more honest than leaving pounds untagged.
+- **Consequences.** The plug-in's `__version__` stays 1.0.0 (its basis identity is unchanged); the policy
+  version is carried on every ledger.
+
+### D233 — Firm/contracted means an admitted stream whose contract with the payer is relied on
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2 (WP-UW-05). Executed for Olly.
+- **Decision.** A market stream the gate admits is **firm/contracted** when its rule-table row requires an
+  object of purpose `contract`, `service_agreement` or `connection` (the capacity agreement, the DNO
+  flexibility contract, the load-service SLA, the connection agreement) and that object is among those relied
+  on; otherwise **evidence-supported** (registrations, consents, a route to market). A conditional or unknown
+  verdict is **conditional**, with one `missing:` id per gap the verdict names. So LOCAL_FLEX_PICLO is
+  conditional on `missing:LOCAL_FLEX_PICLO/contract.dno_flexibility_contract` until a VALID, verified DNO
+  flexibility contract is held: the spec's "tier = conditional until contracted" (§12.1).
+- **Alternatives considered.** Firm on any admitted stream (rejected: a BM registration is not a contract to
+  pay). A hand list of firm streams (rejected: it would drift from the rule table).
+
+### D234 — A bill-side pound is evidence-supported only on its rate and its metered consumption
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2 (WP-UW-05). Executed for Olly.
+- **Decision.** Rows with no requirements (arbitrage, DUoS, MIC/ASC headroom, bill savings) are "not gated",
+  which is not evidence. They are evidence-supported when the site names, VALID on `as_of` and verified, both
+  a rate (`counterparty_rate` or `regulatory_publication`, from `evidence_refs` or `tariff_stack.evidence`)
+  and a `metered_data_record`; otherwise conditional, naming the one missing. Never firm/contracted: a tariff
+  is not a contract to pay the battery.
+
+### D235 — The figure's firmness caps its tier; classification never upgrades
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2 (WP-UW-05). Executed for Olly.
+- **Decision.** `assign_tier(basis, firmness)`: a figure outside the priced floor is conditional whatever the
+  evidence, keeping the basis's ids and adding `missing:<STREAM>/priced_floor.<firmness>`. The same function
+  tags figures that are not result lines (the sizing grid's best candidate), so one rule tags every pound.
+  Property-tested over every tier and firmness.
+
+### D236 — The inline tag, and where it goes
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2 (WP-UW-05). Executed for Olly.
+- **Decision.** Every figure is followed at once (before "/yr") by `[tier: <label>; evidence: <ids>]`, held ids
+  shortened to 12 hex digits, with "; SYNTHETIC FIXTURE EVIDENCE" when a fixture is relied on. A total says
+  what it is made of: `[tiers: firm/contracted £a (ids); conditional £b (ids)]`, strongest first; a total of
+  nothing says so. Each artefact also carries a "Revenue by tier" register with the full ids and the reason
+  for each tier (memo and HTML report sections; inside the consulting report's revenue exhibit, so no exhibit
+  is renumbered). The app's illustrative ballparks are conditional on
+  `missing:<STREAM>/illustrative_rate.a_ballpark_not_sourced_and_not_evidenced`; the pre-diligence portfolio
+  study's figures on `missing:PRE_DILIGENCE_STUDY/evidence_not_assessed`.
+
+### D237 — Engine prose is kept verbatim and followed by the tiers of the figures it restates
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2 (WP-UW-05). Executed for Olly.
+- **Decision.** Warnings and stream notes are record text and are never edited. The view model follows each one
+  that restates a revenue figure on the record (matched by its printed spelling, £x,xxx.xx or £x,xxx; a pound
+  followed by a rate unit is a rate and is skipped) with "(revenue tiers of the figures restated in this note:
+  £x [tier: ...])". Two figures that print the same carry both tags; the lookup never picks the stronger.
+- **Alternatives considered.** Rewrite every engine message to drop the pound (rejected: dozens of byte-pinned
+  messages, and the working arithmetic is evidence a reviewer needs).
+
+### D238 — Acceptance 1 is proved over the code, not a list
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2 (WP-UW-05). Executed for Olly.
+- **Decision.** `tests/test_revenue_tiers_every_renderer.py` walks the AST of every module under `src/gridq` and
+  every app template for formatted revenue pounds. A renderer site must print the tag next to the figure; an
+  engine prose site must be listed (`PROSE_SITES`, tagged by D237); anything else is exempt with a
+  reason (`EXEMPT_SITES`: rates, a margin, a formatter's own body). It then renders the memo, the proposal,
+  the HTML report, the consulting report and the four app run screens for three synthetic records (all three
+  tiers; no evidence; no system with a best candidate), plus the illustrative-upside screen and a pre-3.3.0
+  record, and fails on any occurrence of any record figure, in any spelling, with no tier tag and evidence id.
+- **Exempt and why.** Customer bill figures (before, after, saving) are bill amounts, not revenue; a net margin
+  (floor less cost) is not revenue; rates (£/kWh, £/kW/yr) are not pounds earned; the requirements study's
+  required revenue per MW is a hurdle.
 ### D229 — A System Operator's own stacking list governs the cells it states, tighter as well as looser
 
 - **Date:** 2026-11-30

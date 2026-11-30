@@ -209,6 +209,9 @@ def published(rich_quote, tmp_path: Path) -> dict[str, str]:
         update={
             "quote_mode": s.QuoteMode.UNDERWRITTEN,
             "optimisation_result": result,
+            # The tier ledger tags `rich_quote`'s figures, not these; a record carrying it would
+            # not reload (IC-12 3.2.0, WP-UW-05). Without one it renders as not assessed.
+            "revenue_tiers": None,
         }
     )
 

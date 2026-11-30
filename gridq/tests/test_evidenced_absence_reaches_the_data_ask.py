@@ -360,7 +360,13 @@ def published(rich_quote, make_site: Callable[..., s.SiteModel], tmp_path: Path)
     duos = _duos(_site(make_site, *_all_bands()))
     result = rich_quote.result.model_copy(update={"value_streams": [duos], "gated_upside": []})
     quote = rich_quote.quote.model_copy(
-        update={"quote_mode": s.QuoteMode.UNDERWRITTEN, "optimisation_result": result}
+        update={
+            "quote_mode": s.QuoteMode.UNDERWRITTEN,
+            "optimisation_result": result,
+            # The tier ledger tags `rich_quote`'s figures, not these; a record carrying it would
+            # not reload (IC-12 3.2.0, WP-UW-05). Without one it renders as not assessed.
+            "revenue_tiers": None,
+        }
     )
 
     class _Run:  # the minimal duck publish_run reads: quote / site / telemetry
