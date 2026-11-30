@@ -4,6 +4,22 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
 
 ---
 
+### D265 — Five register producers join the read-only allow-list
+
+- **Date:** 2026-11-30
+- **Author:** the integrator (Claude Code, for Olly), at the WP-PLAT-01 merge. Not a Fable 5.2 ruling.
+- **Context.** `tests/test_register_moves_no_priced_number.py::test_the_register_is_read_only_by_identity_disclosure_and_the_confidence_band`
+  is in the slow tier, so the local fast tier never ran it; the first NeuraMap nightly
+  (runs 46419034827 and 46422056496) found it red. Five modules added since the list was written
+  mention `derived_assumptions`: `app/app.py`, `datacentre/derive.py` and
+  `portfolio_requirements/register.py` write records onto a site; `schemas/chassis.py` appends the
+  VAT-basis record the IC-12 upgrade requires; `schemas/references.py` names the field in a
+  docstring.
+- **Decision.** Each is added to the allow-list with its reason beside it. None is on
+  `PRICING_PATH`; `test_no_pricing_module_reads_the_derived_assumption_register` still sweeps those packages and
+  passes; none reads a record to choose a number.
+- **Consequence.** A sixth reader still fails the test and needs its own reason.
+
 ### D264 — Seven modules move to the slow tier on ubuntu-latest measurements
 
 - **Date:** 2026-11-30

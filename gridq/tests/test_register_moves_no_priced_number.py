@@ -165,6 +165,21 @@ def test_the_register_is_read_only_by_identity_disclosure_and_the_confidence_ban
         # PRICING_PATH, and moves no £. WP-CORE-01 triage (2026-11-16): this expectation predated
         # D56 and failed from 12033d0 onwards.
         "outputs/viewmodel.py",
+        # D265 (2026-11-30, at the WP-PLAT-01 merge, when the nightly first ran this slow-tier
+        # module in NeuraMap and found it red): five later modules that WRITE records onto a site
+        # or carry the field through a schema step. None is on PRICING_PATH (the structural test
+        # above still sweeps those packages), and none reads a record to choose a number.
+        # - PRODUCER: the intake form records a derived tariff basis as it builds the SiteModel.
+        "app/app.py",
+        # - PRODUCER: the data-centre derivation appends the record for its modelled load shape.
+        "datacentre/derive.py",
+        # - PRODUCER: the portfolio register records the H-01 derived VAT basis (WP-UW-07).
+        "portfolio_requirements/register.py",
+        # - SCHEMA STEP: the IC-12 chassis upgrade appends the VAT-basis record it requires when
+        #   the basis is derived (WP-UW-07); it validates, it does not price.
+        "schemas/chassis.py",
+        # - DOCSTRING ONLY: names the field's empty-list rule as the model for evidence links.
+        "schemas/references.py",
     }, sorted(readers)
 
 
