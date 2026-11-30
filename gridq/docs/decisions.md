@@ -4,6 +4,246 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
 
 ---
 
+### D-NEW-LEDGER04-7 — A result computed on data older than its registration is labelled "not pre-registered", not refused
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-LEDGER-04). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** Every BL01 and cooling result carries a `Preregistration` verdict, computed by
+  `preregistration_verdict` from the IC-14 batches it read and the registration's
+  `registered_no_later_than`. If every live batch starts at or after the bound, the status is
+  `preregistered`. If any live batch starts before it, the status is `not_preregistered`. A result
+  read only from synthetic fixtures is `synthetic`. Mixing live and synthetic inputs raises an
+  error. The result is still computed in every case. The import-reduction method's section 13 and
+  the cooling method's section 20.6 state this rule.
+- **Reason.** A refusal would leave no record of what was computed. A label keeps the record
+  complete and makes the time check part of every figure. The training history of a cooling model
+  is meant to predate the demonstrator. It must postdate the registration, though, and the verdict
+  is the check that it does. The data-shape check keeps a synthetic figure from ever being
+  presented as evidence.
+- **Alternatives considered.**
+  - Refusing data older than the bound. This leaves no audit trail.
+  - Checking the bound only at publication. Nothing would enforce it.
+  - Checking only the first sample read. A late-arriving earlier batch would escape it.
+- **Consequences.** `c.baseline_preregistered` (D-NEW-LEDGER04-1) is true only on a
+  `preregistered` verdict. The tests exercise the verdict through two-field stand-ins, so no
+  live-class record is built anywhere in the tests.
+
+### D-NEW-LEDGER04-6 — The cooling counterfactual: Path E only, and the open points of the v1 method
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-LEDGER-04). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** `gridq.preregistered_baselines.cooling` implements these sections of
+  `cooling_flex_baseline_method_v1`: 2, 6.1, 6.2, 6.4, 7, 8.1 to 8.4, 10.1, 10.2 and 14.1. The
+  WP-THERM-04 tag fixes the method, so where its text leaves a point open the code takes the
+  reading below and does not edit the method.
+  - **Path T is refused.** It needs chilled-water flow (Q-04), which IC-14 1.0.0 cannot carry.
+  - **t0 is the earlier of the event's start and the instruction's `issued_at`.** B-10 (a
+    controller's own first action) is not in IC-14 1.0.0. This t0 is never later than the
+    method's own t0, so the contaminated window `[t0, end + R)` can only grow.
+    `R = max(declared recovery, 180 min)`.
+  - **The change point T\* is chosen per form.** With free cooling in the IC-11 topology, each
+    candidate form searches T\* over 0 to 25 °C in steps of 0.5. The admissible T\* with the
+    lowest end-to-end SSE is chosen, and a tie takes the lower T\*. Without free cooling, or with
+    no admissible T\*, the form has one regime.
+  - **A G4 hour falls in the (season, band) cell of its local start.**
+  - **Validity of a sample.** A sample is valid when its quality is `good` (B-15) and its batch was
+    stamped on a synchronised clock with an offset bound of at most 30 s (B-14). An interval mean
+    needs 13 of its 15 minutes valid.
+  - **B-07 to B-10 are declared spans.** IC-14 has no discrete-state quantity, so these come as
+    declared `PlantStateSpan` records. A span names "not baseline", fault, override or maintenance.
+    An interval with no span is baseline operation.
+  - **Same-day adjustment.**
+    - With differential-pressure control, the adjustment is A = 0, because condition 3 cannot be
+      tested.
+    - An earlier event's adjustment on the same local day is reused when condition 4 fails only
+      because of that event, and only if that adjustment was applied or itself reused.
+    - A rejected acknowledgement is not an event.
+  - **The site measurement plan is a declared input** (`CoolingPlanBinding`) and carries the
+    registered method hash. A plan names IC-14 series only.
+- **Reason.** The tag freezes the method's bytes, so open points are settled in code and on this
+  record. Each reading is the conservative one: it widens exclusions and never admits a sample or
+  interval the method would exclude.
+- **Alternatives considered.**
+  - Path T with a modelled flow. This would invent a measurement.
+  - A v2 method that writes the readings in. That needs its own registration before any data
+    exists, so it stays open for a later decision.
+  - A single global T\*.
+  - Inferring plant state from power. This would invent states.
+- **Consequences.** Sections 9 and 11 to 13 belong to WP-THERM-09's event record: delivered kW and
+  kWh, rebound, IT safety, uncertainty, non-routine adjustments and the minimum verifiable kW.
+  `tests/preregistered_baselines/test_cooling.py` pins every reading above.
+
+### D-NEW-LEDGER04-5 — Both baselines read IC-14 1.0.0 alone, by a binding table; no contract change
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-LEDGER-04). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** `telemetry_binding.COOLING_BINDINGS` maps all 30 quantities in section 4 of the
+  cooling method to an IC-14 point rule, a declared record, or `ic14_gap`.
+  - The eleven quantities v1 reads are Q-01, Q-03, Q-07, Q-10, Q-12, B-01, B-02, B-11, B-12, B-14
+    and B-15. None of them is a gap.
+  - The gaps are Q-04, Q-11, Q-13 and Q-15, B-03 to B-10, and wet bulb. They wait on an IC-14
+    minor.
+  - BL01 reads `active_power.whole` from `revenue_meter` or `operational_meter` points.
+  - Every compute entry point takes its measured input as `Sequence[Ic14Series]`. Its other
+    parameters are declarations that hold no measured value.
+  - IC-14 is not changed.
+- **Reason.** Acceptance criterion 2 is "compute from NEW-IC-14 telemetry alone". Checking the
+  entry-point signatures makes that criterion structural, not a promise. A contract minor for
+  quantities that v1 does not read would freeze fields nobody uses yet.
+- **Alternatives considered.**
+  - An IC-14 1.1.0 minor now, adding flow, wet bulb and discrete states.
+  - Reading the IC-5 operational logs. These are not telemetry, and the criterion names IC-14.
+- **Consequences.** `test_telemetry_binding.py` fails if the binding drifts from the method's
+  table, if v1 reads a gap, or if an entry point takes another numeric input. Path T and the Q-04
+  family wait on an IC-14 minor.
+
+### D-NEW-LEDGER04-4 — BL01 replica: Elexon's BMD v3.0, and its open parameters
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-LEDGER-04). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** `docs/methods/import_reduction_baseline_method_v1.md` replicates BL01. Its sources
+  are the Baselining Methodology Document v3.0 (sections 1.1, 3.1 to 3.4.4 and Appendix A) and
+  Annex X-1 v115.0, whose definitions of Gate Closure, Settlement Day and Working Day it uses.
+  `bl01.py` implements it. Each point the sources leave open is marked [M] or [U] in the method
+  and decided here:
+  - **Table 2 over section 3.4.2(b).** The document says 5 to 9 days in Table 2 and "six to 10" in
+    3.4.2(b). Table 2 is used, because 3.4.1 points to it.
+  - **A day has metered data only when all its periods do.**
+  - **Non-Working Day ties.** When two daily totals are equal, the earlier date ranks lower.
+  - **Insufficient data on D − 1.** A reference window reaching into a D − 1 with insufficient
+    data gives A = 0, under the document's own "unavailable gives 0" rule.
+  - **The Working Day calendar is a declared input.** A day outside its coverage is refused.
+  - **Curation.** Half-hour volumes are curated from `standard_1min` `active_power` by
+    `ledger04-bl01-settlement-mean-v1`. A half-hour counts only when all thirty minutes are good
+    and were stamped on a synchronised clock. Nothing is filled.
+  - **Volumes are exact rationals in Wh.**
+  - **Asset Differencing is not replicated.**
+  - **Replacement Reserve stays [U].** The dispatch declaration says which periods have an
+    Acceptance.
+- **Reason.** The brief asks for BL01 to be implemented faithfully, with every open point recorded
+  as a decision and no invented figure. Every number in the method is the document's own: 60 days,
+  10, 5, 4, middle two, six periods, Gate Closure one hour ahead. Every [M] choice is the reading
+  that admits less data.
+- **Alternatives considered.**
+  - Following 3.4.2(b) instead of Table 2.
+  - Partial-day data with per-period averages.
+  - Fetching a bank-holiday calendar inside the computation. This puts a network call on the path.
+  - Settlement-meter half-hour energy in place of IC-14. This is not telemetry, and it is not
+    acceptance criterion 2.
+- **Consequences.** Section 11 of the method lists where the replica and SVAA can differ. A
+  GOV.UK bank-holiday calendar record is left to a person. `test_bl01.py` pins each rule.
+
+### D-NEW-LEDGER04-3 — How "registered before demonstrator data" is checked: hash, pinned registry, time, verdict
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-LEDGER-04). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** Four layers, each run as a test and by `python -m gridq.preregistered_baselines`:
+  1. **Hash.** The registered `document_hash` recomputes from the method file by the `grep -v`
+     rule and equals the file's stated line. For cooling, it also equals the hash recorded at
+     WP-THERM-04's tag `methods/cooling-flex-baseline-v1` (`sha256:c164f04c…`). The tag's message
+     states that hash, and the file as it stood at the tag recomputes to it.
+  2. **Pinned registry.** `registry.v1.json` is pinned by its file SHA-256 in `registration.py`,
+     and each v1 record's content hash is pinned in the tests. An edited record fails both pins.
+     The registry is append-only: a later record adds a file version and leaves the v1 hashes as
+     they are.
+  3. **Time.**
+     - Each record states `registered_no_later_than` 2026-11-27T00:00:00Z. This is after the
+       cooling tag (2026-11-24T15:28:32Z) and before any demonstrator site is named.
+     - A test checks that the commit adding the registry predates the bound.
+     - The import-reduction method is tagged `methods/import-reduction-baseline-v1` locally. Its
+       message states the method's hash.
+  4. **Data.** The verdict, as set out in D-NEW-LEDGER04-7.
+- **Reason.** ADR-D10 option b makes the record self-issued and unverified (IC-4 rule R4). Rigour
+  therefore has to come from what a third party can recompute: the hashes, the pinned bytes and
+  git's history. The data-time verdict turns "before demonstrator data" from a claim into a check
+  on every result.
+- **Alternatives considered.**
+  - Registering by a dated document alone. This cannot be recomputed.
+  - An RFC 3161 timestamp. It needs an external service, so it is left to a person.
+  - Writing the records into the IC-4 store at runtime. Records written that way are not pinned.
+- **Consequences.**
+  - A push to GitHub gives the commit and tag a third-party date. This is left to a person,
+    because the brief says not to push.
+  - Each later site's per-site measurement plan must also be registered before its first
+    training window.
+
+### D-NEW-LEDGER04-2 — The registration record: IC-4 `baseline_method`, self-issued, one per import-reduction stream at ALL_SITES
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-LEDGER-04). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** Each method is registered as four IC-4 1.2.0 `EvidenceObject`s, held in
+  `src/gridq/preregistered_baselines/registry.v1.json` and listed in stream order. The two
+  methods are `cooling_baseline_method` v1 and `import_reduction_baseline_method` v1.
+  - **The four streams:** BALANCING_MECHANISM, DFS, LOCAL_FLEX_PICLO and WHOLESALE_P415.
+  - **Each object:**
+    - `evidence_type` `baseline_method`;
+    - issuer role `neura_self_issued`, with the tag as its reference;
+    - `Unverified`, with the reason given;
+    - `record_class` `registered`;
+    - `NoExpiry`;
+    - `StreamScope(stream, ALL_SITES)`.
+  - **Admission.** Consumers admit an object only through `resolve_registration`, which calls
+    `resolve_ref(expected_type=BASELINE_METHOD, admit_self_issued=True)`. A default `resolve_ref`
+    refuses it. An IC-11 `MeteredBasis` cites the record by its reference.
+- **Reason.**
+  - ADR-D10 decided option b. IC-4 1.2.0 already carries `baseline_method`, `neura_self_issued`,
+    `StreamScope` and `ALL_SITES`, so no contract change is needed.
+  - A method is the same at every site; a site's own plan is registered separately.
+  - One object per stream matches IC-4's stream scope and lets each service cite its own record.
+- **Alternatives considered.**
+  - A single object with no stream. IC-4 has no such scope.
+  - Per-site objects now. The demonstrator sites are not yet named.
+  - A new evidence type. That would be a contract change for nothing.
+- **Consequences.** Adding a stream, such as the Capacity Market, takes an appended record
+  (`NotRegistered` until then). Exiting option b, for example to third-party verification,
+  takes a new record with a new verification block.
+
+### D-NEW-LEDGER04-1 — `gridq.preregistered_baselines` is released; the OPS-11 tripwire re-binds three terms
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-LEDGER-04). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** WP-LEDGER-04 releases the product `preregistered_baselines` as the package
+  `gridq.preregistered_baselines`, with these modules:
+  - `registration`;
+  - `bl01`;
+  - `cooling`;
+  - `telemetry_binding`;
+  - the registry;
+  - a verifier, `__main__`.
+
+  With the package present, `test_tripwire_no_awaited_contract_or_product_exists_yet` fired as
+  designed, and three terms were re-bound:
+  - **`c.baseline_preregistered`** is now a `FrozenContractField` on IC-4 `ic4_evidence_object`
+    1.2.0, at `/evidence_type`, `/issuer/role`, `/document_hash`, `/scope/kind` and
+    `/scope/site_id`. It is true on a `baseline_method` record whose hash recomputes and whose
+    verdict is `preregistered`.
+  - **`c.baseline_kw` and `c.asset_baseline_kw`** stay not yet measurable. They now name WP-LEDGER-04
+    and WP-LEDGER-05, with the product `reconciliation_report`. The package computes the values
+    from IC-14, but per-interval values only exist once the reconciliation ledger carries them.
+    WP-THERM-03 is dropped from `c.asset_baseline_kw`, because the counterfactual is computed here
+    and not by the plant model.
+  - The tripwire's product set loses `preregistered_baselines` and asserts that the package now
+    exists.
+  - `GOLDEN_WORKED_COUNT` is re-pinned. Only `definitions_hash` moved.
+- **Reason.** The tripwire exists to fire when an awaited product lands. A product that exists
+  cannot be awaited, and binding the flag to the IC-4 record makes the term measurable today.
+  Binding the two series to the ledger states honestly where per-interval values will live.
+- **Alternatives considered.**
+  - Leaving all three terms as they were. The tripwire forbids this.
+  - Binding the series directly to the package. No frozen contract carries per-interval baseline
+    values yet.
+  - Changing `_C_EXTERNAL` in `demonstrator_mw`. This churns the worked count for no gain.
+- **Consequences.** The generated pack `docs/ops/demonstrator_mw_options.md` is regenerated. The
+  binding hash of definition C and the definitions hash move. Every tally, cell and ask is
+  unchanged.
+
 ### D239 — On NeuraMap the ledger is IC-12 3.3.0, composed over WP-SIZE-02's 3.2.0
 
 - **Date:** 2026-11-30

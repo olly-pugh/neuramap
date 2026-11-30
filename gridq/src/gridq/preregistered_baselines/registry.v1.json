@@ -1,0 +1,255 @@
+{
+ "kind": "baseline_registry",
+ "records": [
+  {
+   "decision": "ADR-D10 option b",
+   "document_hash": "sha256:c164f04ce7c1058f41f205c263c0bef3e34c0108c8dda1a1eb615834b6f4e95a",
+   "document_path": "docs/methods/cooling_flex_baseline_method_v1.md",
+   "evidence": [
+    {
+     "contract": "IC-4",
+     "contract_version": "1.2.0",
+     "document_hash": "sha256:c164f04ce7c1058f41f205c263c0bef3e34c0108c8dda1a1eb615834b6f4e95a",
+     "effective_from": "2026-11-26",
+     "evidence_type": "baseline_method",
+     "expiry": {
+      "kind": "no_expiry",
+      "reason": "a registered method version does not lapse; a later record may withdraw it (the method document's version and change control section)"
+     },
+     "issued_on": "2026-11-26",
+     "issuer": {
+      "name": "Neura (self-issued pre-registration record)",
+      "reference": "methods/cooling-flex-baseline-v1",
+      "role": "neura_self_issued"
+     },
+     "record_class": "registered",
+     "scope": {
+      "kind": "stream",
+      "site_id": "ALL_SITES",
+      "stream": "BALANCING_MECHANISM"
+     },
+     "title": "Cooling-flex counterfactual baseline method v1 (WP-THERM-04), registered for BALANCING_MECHANISM",
+     "verification": {
+      "kind": "unverified",
+      "reason": "self-issued by Neura (ADR-D10 option b, IC-4 rule R4): a verifier recomputes the hash from the method file"
+     }
+    },
+    {
+     "contract": "IC-4",
+     "contract_version": "1.2.0",
+     "document_hash": "sha256:c164f04ce7c1058f41f205c263c0bef3e34c0108c8dda1a1eb615834b6f4e95a",
+     "effective_from": "2026-11-26",
+     "evidence_type": "baseline_method",
+     "expiry": {
+      "kind": "no_expiry",
+      "reason": "a registered method version does not lapse; a later record may withdraw it (the method document's version and change control section)"
+     },
+     "issued_on": "2026-11-26",
+     "issuer": {
+      "name": "Neura (self-issued pre-registration record)",
+      "reference": "methods/cooling-flex-baseline-v1",
+      "role": "neura_self_issued"
+     },
+     "record_class": "registered",
+     "scope": {
+      "kind": "stream",
+      "site_id": "ALL_SITES",
+      "stream": "DFS"
+     },
+     "title": "Cooling-flex counterfactual baseline method v1 (WP-THERM-04), registered for DFS",
+     "verification": {
+      "kind": "unverified",
+      "reason": "self-issued by Neura (ADR-D10 option b, IC-4 rule R4): a verifier recomputes the hash from the method file"
+     }
+    },
+    {
+     "contract": "IC-4",
+     "contract_version": "1.2.0",
+     "document_hash": "sha256:c164f04ce7c1058f41f205c263c0bef3e34c0108c8dda1a1eb615834b6f4e95a",
+     "effective_from": "2026-11-26",
+     "evidence_type": "baseline_method",
+     "expiry": {
+      "kind": "no_expiry",
+      "reason": "a registered method version does not lapse; a later record may withdraw it (the method document's version and change control section)"
+     },
+     "issued_on": "2026-11-26",
+     "issuer": {
+      "name": "Neura (self-issued pre-registration record)",
+      "reference": "methods/cooling-flex-baseline-v1",
+      "role": "neura_self_issued"
+     },
+     "record_class": "registered",
+     "scope": {
+      "kind": "stream",
+      "site_id": "ALL_SITES",
+      "stream": "LOCAL_FLEX_PICLO"
+     },
+     "title": "Cooling-flex counterfactual baseline method v1 (WP-THERM-04), registered for LOCAL_FLEX_PICLO",
+     "verification": {
+      "kind": "unverified",
+      "reason": "self-issued by Neura (ADR-D10 option b, IC-4 rule R4): a verifier recomputes the hash from the method file"
+     }
+    },
+    {
+     "contract": "IC-4",
+     "contract_version": "1.2.0",
+     "document_hash": "sha256:c164f04ce7c1058f41f205c263c0bef3e34c0108c8dda1a1eb615834b6f4e95a",
+     "effective_from": "2026-11-26",
+     "evidence_type": "baseline_method",
+     "expiry": {
+      "kind": "no_expiry",
+      "reason": "a registered method version does not lapse; a later record may withdraw it (the method document's version and change control section)"
+     },
+     "issued_on": "2026-11-26",
+     "issuer": {
+      "name": "Neura (self-issued pre-registration record)",
+      "reference": "methods/cooling-flex-baseline-v1",
+      "role": "neura_self_issued"
+     },
+     "record_class": "registered",
+     "scope": {
+      "kind": "stream",
+      "site_id": "ALL_SITES",
+      "stream": "WHOLESALE_P415"
+     },
+     "title": "Cooling-flex counterfactual baseline method v1 (WP-THERM-04), registered for WHOLESALE_P415",
+     "verification": {
+      "kind": "unverified",
+      "reason": "self-issued by Neura (ADR-D10 option b, IC-4 rule R4): a verifier recomputes the hash from the method file"
+     }
+    }
+   ],
+   "hash_rule": "sha256 of the file without its 'Pre-registration hash:' line",
+   "kind": "baseline_registration",
+   "method_id": "cooling_baseline_method",
+   "registered_no_later_than": "2026-11-27T00:00:00Z",
+   "tag": "methods/cooling-flex-baseline-v1",
+   "version": 1
+  },
+  {
+   "decision": "ADR-D10 option b",
+   "document_hash": "sha256:b16346c9f47aa5c795915f994a199c11e3911937dd293fe3b7e5c5f279f0e9a2",
+   "document_path": "docs/methods/import_reduction_baseline_method_v1.md",
+   "evidence": [
+    {
+     "contract": "IC-4",
+     "contract_version": "1.2.0",
+     "document_hash": "sha256:b16346c9f47aa5c795915f994a199c11e3911937dd293fe3b7e5c5f279f0e9a2",
+     "effective_from": "2026-11-26",
+     "evidence_type": "baseline_method",
+     "expiry": {
+      "kind": "no_expiry",
+      "reason": "a registered method version does not lapse; a later record may withdraw it (the method document's version and change control section)"
+     },
+     "issued_on": "2026-11-26",
+     "issuer": {
+      "name": "Neura (self-issued pre-registration record)",
+      "reference": "methods/import-reduction-baseline-v1",
+      "role": "neura_self_issued"
+     },
+     "record_class": "registered",
+     "scope": {
+      "kind": "stream",
+      "site_id": "ALL_SITES",
+      "stream": "BALANCING_MECHANISM"
+     },
+     "title": "Import-reduction baseline method v1, a P376 BL01 replica (WP-LEDGER-04), registered for BALANCING_MECHANISM",
+     "verification": {
+      "kind": "unverified",
+      "reason": "self-issued by Neura (ADR-D10 option b, IC-4 rule R4): a verifier recomputes the hash from the method file"
+     }
+    },
+    {
+     "contract": "IC-4",
+     "contract_version": "1.2.0",
+     "document_hash": "sha256:b16346c9f47aa5c795915f994a199c11e3911937dd293fe3b7e5c5f279f0e9a2",
+     "effective_from": "2026-11-26",
+     "evidence_type": "baseline_method",
+     "expiry": {
+      "kind": "no_expiry",
+      "reason": "a registered method version does not lapse; a later record may withdraw it (the method document's version and change control section)"
+     },
+     "issued_on": "2026-11-26",
+     "issuer": {
+      "name": "Neura (self-issued pre-registration record)",
+      "reference": "methods/import-reduction-baseline-v1",
+      "role": "neura_self_issued"
+     },
+     "record_class": "registered",
+     "scope": {
+      "kind": "stream",
+      "site_id": "ALL_SITES",
+      "stream": "DFS"
+     },
+     "title": "Import-reduction baseline method v1, a P376 BL01 replica (WP-LEDGER-04), registered for DFS",
+     "verification": {
+      "kind": "unverified",
+      "reason": "self-issued by Neura (ADR-D10 option b, IC-4 rule R4): a verifier recomputes the hash from the method file"
+     }
+    },
+    {
+     "contract": "IC-4",
+     "contract_version": "1.2.0",
+     "document_hash": "sha256:b16346c9f47aa5c795915f994a199c11e3911937dd293fe3b7e5c5f279f0e9a2",
+     "effective_from": "2026-11-26",
+     "evidence_type": "baseline_method",
+     "expiry": {
+      "kind": "no_expiry",
+      "reason": "a registered method version does not lapse; a later record may withdraw it (the method document's version and change control section)"
+     },
+     "issued_on": "2026-11-26",
+     "issuer": {
+      "name": "Neura (self-issued pre-registration record)",
+      "reference": "methods/import-reduction-baseline-v1",
+      "role": "neura_self_issued"
+     },
+     "record_class": "registered",
+     "scope": {
+      "kind": "stream",
+      "site_id": "ALL_SITES",
+      "stream": "LOCAL_FLEX_PICLO"
+     },
+     "title": "Import-reduction baseline method v1, a P376 BL01 replica (WP-LEDGER-04), registered for LOCAL_FLEX_PICLO",
+     "verification": {
+      "kind": "unverified",
+      "reason": "self-issued by Neura (ADR-D10 option b, IC-4 rule R4): a verifier recomputes the hash from the method file"
+     }
+    },
+    {
+     "contract": "IC-4",
+     "contract_version": "1.2.0",
+     "document_hash": "sha256:b16346c9f47aa5c795915f994a199c11e3911937dd293fe3b7e5c5f279f0e9a2",
+     "effective_from": "2026-11-26",
+     "evidence_type": "baseline_method",
+     "expiry": {
+      "kind": "no_expiry",
+      "reason": "a registered method version does not lapse; a later record may withdraw it (the method document's version and change control section)"
+     },
+     "issued_on": "2026-11-26",
+     "issuer": {
+      "name": "Neura (self-issued pre-registration record)",
+      "reference": "methods/import-reduction-baseline-v1",
+      "role": "neura_self_issued"
+     },
+     "record_class": "registered",
+     "scope": {
+      "kind": "stream",
+      "site_id": "ALL_SITES",
+      "stream": "WHOLESALE_P415"
+     },
+     "title": "Import-reduction baseline method v1, a P376 BL01 replica (WP-LEDGER-04), registered for WHOLESALE_P415",
+     "verification": {
+      "kind": "unverified",
+      "reason": "self-issued by Neura (ADR-D10 option b, IC-4 rule R4): a verifier recomputes the hash from the method file"
+     }
+    }
+   ],
+   "hash_rule": "sha256 of the file without its 'Pre-registration hash:' line",
+   "kind": "baseline_registration",
+   "method_id": "import_reduction_baseline_method",
+   "registered_no_later_than": "2026-11-27T00:00:00Z",
+   "tag": "methods/import-reduction-baseline-v1",
+   "version": 1
+  }
+ ]
+}

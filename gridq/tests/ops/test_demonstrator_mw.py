@@ -406,7 +406,10 @@ def test_no_admissible_filling_of_a_exceeds_the_site_bound(ev_root: Path) -> Non
 #: Re-pinned at the WP-TEL-01 integration merge (was sha256:68d182b3...4da0433d12): the IC-14
 #: re-binding moved the binding hashes, so `definitions_hash` moved; every tally, cell and ask is
 #: byte-identical (compared field by field against the pre-merge worked count).
-GOLDEN_WORKED_COUNT = "sha256:2fb489da26f879b72504f45cff9f8b1dc8d0e95b155cac5165598e50bd90cc32"
+#: Re-pinned at WP-LEDGER-04 (was sha256:2fb489da...bd90cc32): the three baseline terms were
+#: re-bound (D-NEW-LEDGER04-1), so `definitions_hash` moved; it is the only field that differs
+#: (compared field by field against the worked count before the re-binding).
+GOLDEN_WORKED_COUNT = "sha256:d6320a301ca2ab8bd8d2b3326aec22c97657e918de6c9f031bf2bc582f4ae2e8"
 
 
 def test_the_worked_count_is_deterministic_and_the_golden_hash_holds(ev_root: Path) -> None:
