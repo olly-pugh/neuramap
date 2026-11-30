@@ -3,6 +3,77 @@
 All meaningful changes to this project. Newest first. Dates are ISO (YYYY-MM-DD).
 (Canonical location; the former top-level `CHANGELOG.md` now points here.)
 
+## 2026-11-30 — WP-LEDGER-04 on NeuraMap: port, third-party time anchors, the P376 source record, the pre-registration gate
+
+- **Port.** WP-LEDGER-04 (NeuraEnergy/uk 4db9076) is applied under `gridq/` on `neura/wp-ledger04`,
+  byte-identical, so every registered hash carries over (D254).
+- **Time anchors** (`preregistered_baselines/anchors.py`, `anchors.v1.json`, `anchors/`,
+  D255):
+  - The anchors are: git tags (Neura's clock); GitHub's events on the private uk branch
+    (2026-11-26T23:07:29Z) and on the public fork (2026-11-26T22:16:04Z, cooling document); and
+    FreeTSA RFC 3161 tokens over the registry (2026-11-30T11:12:38Z) and the source record.
+  - The stated bound, 2026-11-27, is backed by GitHub's private event.
+  - The public bound is 2026-11-30T11:12:38Z.
+  - The tests verify each token with openssl, and each git or GitHub anchor's bytes at its commit.
+- **Gate:** `require_preregistered(verdict)` raises `NotPreregistered` unless the verdict is
+  `preregistered` and the first live sample is at or after the public bound (D257).
+- **P376 source record** (`sources.py`, `p376_sources.v1.json`, `scripts/ledger04_capture_sources.py`,
+  D256):
+  - It covers five public documents: the BMD v3.0, the P376 page, Annex X-1 v115.0 (the PDF,
+    byte-identical to the one the method hashed), the live Annex X-1 v133.0 and BSCP602 v10.0.
+  - Each is recorded with its fetch time, the SHA-256 of its bytes and text, the version it states,
+    and 46 verbatim clause checks.
+  - The method's [U] points at section 3 and section 11.4 are settled by quotes.
+  - Section 8.6 (Replacement Reserve) stays open, as an ask to the BSC Service Desk.
+- **IC-14 alone, enforced** (D258):
+  - `test_isolation.py` checks the compute modules' imports against an allow-list, and that they
+    read no file and name no data path.
+  - `require_ic14` refuses non-IC-14 measured input at run time.
+- **Test change** (D259): the git commit-date test of the bound is replaced by an
+  anchor check. A port re-dates the commit.
+- `python -m gridq.preregistered_baselines` now also checks the source-record pin and the
+  third-party backing of each bound, and prints the public bound.
+
+## 2026-11-26 — WP-LEDGER-04: pre-registered baselines (BL01 replica and cooling counterfactual, registered by hash, from IC-14 alone)
+
+- **Product released: `preregistered_baselines`** (`src/gridq/preregistered_baselines/`).
+  Decisions D247 to D253 (`docs/decisions.md`).
+- **Import-reduction method:** `docs/methods/import_reduction_baseline_method_v1.md`.
+  - It is a BL01 replica of Elexon's Baselining Methodology Document v3.0 (§§1.1, 3.1 to 3.4.4,
+    Appendix A), with definitions from BSC Annex X-1 v115.0.
+  - Each open parameter is marked [M] or [U] and decided in D250.
+  - Pre-registration hash: `sha256:b16346c9f47aa5c795915f994a199c11e3911937dd293fe3b7e5c5f279f0e9a2`.
+  - Local annotated tag: `methods/import-reduction-baseline-v1`.
+- **Registration (ADR-D10 option b):** `registry.v1.json` holds eight IC-4 1.2.0 `baseline_method`
+  objects.
+  - The two methods are cooling `sha256:c164f04c…`, which equals WP-THERM-04's recorded hash, and
+    import-reduction `sha256:b16346c9…`.
+  - Each method has one object for each of four streams: BM, DFS, LOCAL_FLEX_PICLO and
+    WHOLESALE_P415.
+  - Every object is self-issued, unverified, `ALL_SITES` and `registered_no_later_than`
+    2026-11-27T00:00:00Z.
+  - The file is pinned by its SHA-256, and each record by its content hash.
+  - `python -m gridq.preregistered_baselines` verifies the pin and every hash.
+- **Computation:**
+  - `bl01.compute_bl01` computes Eligible Days, the Unadjusted Baseline Value, the In Day
+    Adjustment (with assurance adjustments) and the Import/Export Baseline Value, in exact Wh.
+  - `cooling.fit_model_card`, `same_day_adjustment` and `event_baseline` implement cooling method
+    v1 Path E: fit and selection, G1 to G5 and the §10 adjustment.
+  - Path T is refused, because IC-14 1.0.0 has no flow.
+  - Every result carries a pre-registration verdict: `preregistered`, `not_preregistered` or
+    `synthetic`.
+- **IC-14 alone:** `telemetry_binding.COOLING_BINDINGS` maps all 30 quantities in §4 of the
+  cooling method. v1 reads no IC-14 gap. Each entry point's only measured input is
+  `Sequence[Ic14Series]`.
+- **OPS-11 re-bound** (the tripwire fired):
+  - `c.baseline_preregistered` is now a `FrozenContractField` on IC-4 `ic4_evidence_object` 1.2.0.
+  - `c.baseline_kw` and `c.asset_baseline_kw` now wait on WP-LEDGER-04 and WP-LEDGER-05
+    (`reconciliation_report`).
+  - The pack is regenerated, and `GOLDEN_WORKED_COUNT` is re-pinned. Only `definitions_hash`
+    moved.
+- **Tests:** `tests/preregistered_baselines/`, with 67 tests over synthetic fixtures only (sites
+  `SYNTHETIC-`, `record_class: synthetic_fixture`, source `simulated`).
+- **Not changed:** no frozen contract was changed, and `PINNED_WAIVER_COUNT` stays at 12.
 ## 2026-11-30 — WP-THERM-12: thermal-flex contract, demand increase (pre-cooling), IC-11 1.2.0
 
 - **IC-11 1.2.0** (`gridq.contracts.thermal_flex`; roadmap NEW-IC-11-TURNUP, B2-04; D240

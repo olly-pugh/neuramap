@@ -406,11 +406,13 @@ def test_no_admissible_filling_of_a_exceeds_the_site_bound(ev_root: Path) -> Non
 #: Re-pinned at the WP-TEL-01 integration merge (was sha256:68d182b3...4da0433d12): the IC-14
 #: re-binding moved the binding hashes, so `definitions_hash` moved; every tally, cell and ask is
 #: byte-identical (compared field by field against the pre-merge worked count).
-#: Re-pinned at the WP-THERM-12 integration merge (was sha256:2fb489da...50bd90cc32): IC-11 1.2.0
-#: archived 1.1.0, so c.asset_evidence_metered was re-bound to ic11_thermal_flex_availability 1.2.0,
-#: whose /evidence_class and /site_id are identical to 1.1.0's. Only `definitions_hash` moved; every
-#: tally, cell and ask is byte-identical (worked-count JSON compared field by field before and after).
-GOLDEN_WORKED_COUNT = "sha256:23c7a053b463807348d4937b22006dc91501cb397ae494f07162c95c95bcc0f7"
+#: Re-pinned at WP-LEDGER-04 (was sha256:2fb489da...bd90cc32): the three baseline terms were
+#: re-bound (D247), so `definitions_hash` moved.
+#: Re-pinned again at the WP-THERM-12 integration merge: IC-11 1.2.0 archived 1.1.0, so
+#: c.asset_evidence_metered was re-bound to ic11_thermal_flex_availability 1.2.0, whose /evidence_class
+#: and /site_id are identical to 1.1.0's. After both re-bindings `definitions_hash` is still the only
+#: field that differs from the 2fb489da worked count (compared field by field at the LEDGER-04 merge).
+GOLDEN_WORKED_COUNT = "sha256:b776f80a223babfb3396b5ae6313c43541e536e4199ad100a8768892fb4de623"
 
 
 def test_the_worked_count_is_deterministic_and_the_golden_hash_holds(ev_root: Path) -> None:

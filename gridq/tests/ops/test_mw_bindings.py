@@ -13,6 +13,11 @@ pattern, sign, import/export split and kW rounding (`UnitFromQuantity`). Two sta
 measurable: the control-authority state (no IC-14 1.0.0 quantity) and the enveloped-battery
 meter entry (the meter registry, WP-TEL-04). The tripwire now watches IC-8, the named products,
 and IC-14 moving past 1.0.0.
+
+WP-LEDGER-04 released `preregistered_baselines` (D247), and the tripwire fired
+again: ``c.baseline_preregistered`` is re-bound to the IC-4 ``baseline_method`` registration
+object, and the two baseline series name the reconciliation ledger (WP-LEDGER-05) that will carry
+the values the registered methods compute from IC-14.
 """
 
 from __future__ import annotations
@@ -75,7 +80,7 @@ EXPECTED_KINDS: dict[str, dict[str, str]] = {
         "c.asset_evidence_metered": "frozen_contract_field",
         "c.asset_kw": "frozen_contract_field",
         "c.baseline_kw": "not_yet_measurable",
-        "c.baseline_preregistered": "not_yet_measurable",
+        "c.baseline_preregistered": "frozen_contract_field",
         "c.compliant": "not_yet_measurable",
         "c.event_held_min": "not_yet_measurable",
         "c.net_import_kw": "frozen_contract_field",
@@ -419,13 +424,15 @@ def test_tripwire_no_awaited_contract_or_product_exists_yet() -> None:
     products = {b.data_product for _, b in _not_yet() if isinstance(b.data_product, str)}
     assert products == {
         "meter_standard_spec",
-        "preregistered_baselines",
         "reconciliation_report",
         "telemetry_store",
         "verifier_dataset",
     }
     for product in products:
         assert importlib.util.find_spec(f"gridq.{product}") is None, product
+    # WP-LEDGER-04 released `preregistered_baselines` and the tripwire fired: the registration
+    # flag is re-bound to IC-4, and the two baseline series now wait on the ledger field.
+    assert importlib.util.find_spec("gridq.preregistered_baselines") is not None
 
 
 # =============================================================================================

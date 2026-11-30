@@ -1216,11 +1216,14 @@ BINDINGS: Final[dict[str, BindingTable]] = {
             TermBinding(
                 term_id="c.asset_baseline_kw",
                 binding=_ledger(
-                    "a counterfactual demand series per flexible asset (the cooling "
-                    "counterfactual for chillers), registered before the demonstrator",
+                    "the cooling counterfactual per flexible asset, P_adj per 15-minute interval "
+                    "in kW, as gridq.preregistered_baselines.cooling computes it from the site's "
+                    "IC-14 1.0.0 series under the registered cooling_baseline_method v1 (Path E, "
+                    "sha256:c164f04c...), carried per interval by the reconciliation ledger "
+                    "(WP-LEDGER-04 releases the method and the computation; "
+                    "WP-LEDGER-05 the field)",
                     "WP-LEDGER-04",
-                    "WP-THERM-03",
-                    product="preregistered_baselines",
+                    "WP-LEDGER-05",
                 ),
             ),
             TermBinding(
@@ -1247,18 +1250,39 @@ BINDINGS: Final[dict[str, BindingTable]] = {
             TermBinding(
                 term_id="c.baseline_kw",
                 binding=_ledger(
-                    "a baseline net-import series per site, registered before the demonstrator",
+                    "the site's BL01 Baseline Value per Settlement Period (Wh, so kW is twice it "
+                    "over a thousand), as gridq.preregistered_baselines.bl01 computes it from the "
+                    "site boundary's IC-14 1.0.0 revenue-meter series under the registered "
+                    "import_reduction_baseline_method v1 (sha256:b16346c9...), carried per "
+                    "interval by the reconciliation ledger (WP-LEDGER-04 releases the method and "
+                    "the computation; WP-LEDGER-05 the field)",
                     "WP-LEDGER-04",
-                    product="preregistered_baselines",
+                    "WP-LEDGER-05",
                 ),
             ),
             TermBinding(
                 term_id="c.baseline_preregistered",
-                binding=_ledger(
-                    "the registration record of the site's baseline, dated before the first "
-                    "demonstrator interval",
-                    "WP-LEDGER-04",
-                    product="preregistered_baselines",
+                binding=FrozenContractField(
+                    kind="frozen_contract_field",
+                    contract_id="IC-4",
+                    schema_stem="ic4_evidence_object",
+                    version="1.2.0",
+                    pointers=(
+                        _ptr("/evidence_type", "string"),
+                        _ptr("/issuer/role", "string"),
+                        _ptr("/document_hash", "string"),
+                        _ptr("/scope/kind", "string"),
+                        _ptr("/scope/site_id", "string"),
+                    ),
+                    unit_suffix=_NO_SUFFIX,
+                    derivation=(
+                        "true when the site's baseline cites, by IC-4 reference, an object of "
+                        "evidence_type baseline_method issued neura_self_issued (ADR-D10 option b) "
+                        "for its stream at ALL_SITES, whose document_hash recomputes from the "
+                        "method file, and its pre-registration status is 'preregistered': no live "
+                        "IC-14 sample it read starts before the record's registered_no_later_than "
+                        "(gridq.preregistered_baselines, WP-LEDGER-04)"
+                    ),
                 ),
             ),
             TermBinding(
