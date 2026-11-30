@@ -4,6 +4,33 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
 
 ---
 
+### D-NEW-PLAT01-5 — Seven modules move to the slow tier on ubuntu-latest measurements
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-PLAT-01). Executed for Olly.
+  It is not the owner's own words. Placeholder number, renumbered at merge.
+- **Context.** E-05 bounds the fast tier at 10 minutes on every PR. On ubuntu-latest (4 vCPU, `-n auto`)
+  the fast-tier step took 8:15 (run 46417159646) and 8:52 (run 46419132991), then hit its 10-minute
+  timeout at 99 % with no test failed (run 46419020931, commit 46df546). The SLOW_MODULES figures were
+  measured on an Apple M2; nothing had re-measured them on the runner that enforces the bound.
+- **Decision.** Apply the tier script's own rule ("move any module whose total reaches 60 s into
+  SLOW_MODULES") to the JUnit totals of the nightly fast-tier shard on ubuntu-latest (run 46419034827,
+  1451 s of test time over 298 modules). Seven modules reached it: tests/contracts/test_ic14_telemetry_series.py
+  (101 s), tests/contracts/test_ic9_compute_turndown.py (89 s), tests/thermal/test_thermal_mutations.py
+  (76 s), tests/contracts/test_mutations_v110.py (76 s), tests/test_no_spec_dispatch_evidence.py (75 s; its
+  fixture took 106 s in run 46419132991), tests/contracts/test_ic5_edge_cloud.py (65 s),
+  tests/thermal/test_thermal_turn_up_mutations.py (63 s). Together they are about 545 s, 38 % of the tier.
+- **Reason.** The tiers are defined by measured cost, and the bound is enforced on ubuntu-latest, so that is
+  where cost is measured. A gate that is red one run in three on timing alone teaches people to re-run it.
+- **Alternatives considered.** (1) Shard the fast tier over two runners: it keeps every module on the PR
+  gate, but "the fast tier on the standard runner" stops being one runner's wall time, and the shard
+  boundary becomes a second tier definition. Kept as the next step if the tier grows back. (2) Raise the
+  step timeout: rejected, it is the E-05 bound itself. (3) Keep the contract and mutation modules on the PR
+  gate as exceptions to the rule: rejected, the rule makes no exception for what a test checks.
+- **Consequences.** Those seven modules no longer block a PR; they run every night in the slow-tier shard
+  (`--dist loadfile`), and a break there turns the nightly red. Re-measure from the nightly's
+  `junit-fast-tier` artifact when the suite changes.
+
 ### D-NEW-PLAT01-1 — GridQ's CI in NeuraMap lives at the repository root, gated on GridQ paths
 
 - **Date:** 2026-11-30

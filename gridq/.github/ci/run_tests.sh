@@ -18,7 +18,7 @@
 # tests/test_determinism_golden.py holds the golden pins and runs on every PR.
 #
 # SLOW_MODULES each measured at least 60 s of test time (JUnit, full suite, -n 4, 2026-11-16, on
-# an Apple M2 under load; figures beside each). Their tests run full sizing searches. --dist
+# an Apple M2 under load, or on ubuntu-latest where marked; figures beside each). Their tests run full sizing searches. --dist
 # loadfile keeps a module on one worker, so its module-scoped fixtures are solved once.
 #
 # Re-measure when the suite changes: run `fast` with --durations=0 and move any module whose total
@@ -59,6 +59,15 @@ SLOW_MODULES=(
   tests/test_conditional_compute.py                # 66 s (measured under load, WP-SIZE-11)
   tests/test_before_bill_without_dispatch.py       # 62 s
   tests/test_optimisation_provisioning.py          # 60 s
+  # Measured on ubuntu-latest (4 vCPU, JUnit, nightly run 46419034827, 2026-11-30; D-NEW-PLAT01-5):
+  # the fast tier ran 8:15 to over 10:00 on the same commit, so these left it by the 60 s rule.
+  tests/contracts/test_ic14_telemetry_series.py    # 101 s
+  tests/contracts/test_ic9_compute_turndown.py     # 89 s
+  tests/thermal/test_thermal_mutations.py          # 76 s
+  tests/contracts/test_mutations_v110.py           # 76 s
+  tests/test_no_spec_dispatch_evidence.py          # 75 s (106 s fixture setup in run 46419132991)
+  tests/contracts/test_ic5_edge_cloud.py           # 65 s
+  tests/thermal/test_thermal_turn_up_mutations.py  # 63 s
 )
 
 PYTHON="${PYTHON:-python}"
