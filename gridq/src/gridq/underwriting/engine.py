@@ -11,9 +11,14 @@ After the inner solve, a post-pass:
 
 1. **guards the floor**: a stream the evidence does not admit is held out of the priced floor even
    when the inner engine did not read the gated registry;
-2. **holds the shared power budget** (D100): when two or more services that share the
-   inverter budget are in the floor, each one the default valuation paid in full under D57 is
-   demoted whole to conditional, because the solver does not yet enforce the budget (WP-SIZE-03);
+2. **prices what the dispatch held** (WP-SIZE-03, D-NEW-SIZE03-6, replacing D100's whole-stream
+   demotion): every evidence-gated stream's constraints carry the stacking allocation
+   (`gridq.underwriting.stacking`), so each candidate's dispatch holds each held sale's MW only
+   where the stacking rules allow it. Each priced Balancing Mechanism or frequency-response stream
+   is then scaled to the calendar-weighted share of its claim the dispatch held at the selected
+   power, with the arithmetic on the stream; nothing held is GBP 0, and a result whose dispatch
+   was not built with the allocation, or whose holds the compiler had to cut, fails closed to
+   conditional;
 3. **records the evidence**: `OptimisationResult.evidence_refs` names, per floor stream, the
    objects its admission rests on, so the result's hash moves when the evidence does;
 4. **labels** the result with the basis note and holds it not bankable.
@@ -25,6 +30,7 @@ from collections.abc import Callable, Iterable
 from typing import Any, Final
 
 from gridq.assumptions import AssumptionLibrary
+from gridq.constraint_library.commitments import HOLD_CUT_PREFIX
 from gridq.contracts.evidence import EvidenceObject, evidence_ref
 from gridq.engine.interface import OptimisationEngine
 from gridq.extensions import load_plugin
@@ -46,18 +52,20 @@ from gridq.underwriting.gate import (
     demote_result,
     underwriting_registry,
 )
-from gridq.value_stack.capacity_budget import POWER_BUDGET_STREAMS
+from gridq.underwriting.stacking import HELD_STREAMS, StackingEnforcer
 from gridq.value_stack.registry import StreamRegistry
 
-__all__ = ["D57_BUDGET_NOTE_PREFIX", "UnderwritingEngine"]
+__all__ = ["D57_BUDGET_NOTE_PREFIX", "STACKING_NOTE_PREFIX", "UnderwritingEngine"]
 
 #: The opening of the note `optimisation.valuation._apply_capacity_budget` attaches to a stream
-#: the shared power budget would have cut but D57 paid in full. No constant exists for it in
-#: `value_stack.capacity_budget`, so it is matched here, and the match fails CLOSED: a floor with
-#: two or more budget-sharing services and no recognisable note is demoted whole (D100).
+#: the shared power budget would have cut but D57 paid in full. On this basis that note is
+#: superseded by the stacking allocation and kept below `DEFAULT_NOTES_DELIMITER` (WP-SIZE-03).
 D57_BUDGET_NOTE_PREFIX: Final = (
     "D57 ASSUMED APPROVED - STACKING EXCLUSIVITY AND THE SHARED POWER/ENERGY BUDGET"
 )
+
+#: Opens the note on every stream the stacking post-pass priced; also its idempotence marker.
+STACKING_NOTE_PREFIX: Final = "UNDERWRITING BASIS (underwriting_basis_v1): STACKING ENFORCED"
 
 _PLUGIN: Final = "gridq.underwriting"
 
@@ -93,7 +101,8 @@ class UnderwritingEngine:
         load_plugin(_PLUGIN)
         self._basis = basis
         self._gate = UnderwritingGate(basis, evidence)
-        self._registry = underwriting_registry(self._gate, base_registry)
+        self._stacking = StackingEnforcer(self._gate)
+        self._registry = underwriting_registry(self._gate, base_registry, stacking=self._stacking)
         factory = engine_factory if engine_factory is not None else _milp_factory(seed)
         self._inner = factory(self._registry)
 
@@ -123,6 +132,10 @@ class UnderwritingEngine:
     def gate(self) -> UnderwritingGate:
         return self._gate
 
+    @property
+    def stacking(self) -> StackingEnforcer:
+        return self._stacking
+
     def __getattr__(self, name: str) -> Any:
         # The pipeline's other duck-typed hooks (`last_sizing_run`, `last_customer_bill`, ...) are
         # the inner engine's: it solved the run. A hook the inner engine lacks stays absent.
@@ -133,7 +146,7 @@ class UnderwritingEngine:
     # ------------------------------------------------------------------ the post-pass
 
     def apply(self, result: OptimisationResult, site: SiteModel) -> OptimisationResult:
-        """Gate, budget-check, evidence-stamp and label one inner result. Idempotent."""
+        """Gate, stacking-price, evidence-stamp and label one inner result. Idempotent."""
         floor: list[ValueStreamResult] = []
         upside: list[ValueStreamResult] = list(result.gated_upside)
         for v in result.value_streams:
@@ -144,7 +157,7 @@ class UnderwritingEngine:
                 floor.append(held)
         upside = [demote_result(v, self._gate.verdict(v.stream, site)) for v in upside]
 
-        floor, upside = self._hold_shared_budget(floor, upside)
+        floor, upside, stacking_notes = self._price_stacking(floor, upside, result, site)
 
         links: dict[tuple[str, str], EvidenceLink] = {
             (link.supports, link.evidence.evidence_hash): link
@@ -164,6 +177,7 @@ class UnderwritingEngine:
         warnings = list(result.warnings)
         if note not in warnings:
             warnings.insert(0, note)
+        warnings.extend(w for w in stacking_notes if w not in warnings)
         bankable = result.bankable_status
         if bankable is not BankableStatus.NOT_BANKABLE:
             warnings.append(
@@ -182,47 +196,123 @@ class UnderwritingEngine:
             }
         )
 
-    @staticmethod
-    def _hold_shared_budget(
-        floor: list[ValueStreamResult], upside: list[ValueStreamResult]
-    ) -> tuple[list[ValueStreamResult], list[ValueStreamResult]]:
-        """D100: no floor knowingly holds MW the shared budget would have cut."""
-        sharing = [v for v in floor if v.stream in POWER_BUDGET_STREAMS and is_priced_floor(v)]
-        if len(sharing) < 2:
-            return floor, upside
-        marked = [
-            v for v in sharing if any(w.startswith(D57_BUDGET_NOTE_PREFIX) for w in v.warnings)
-        ]
-        targets = {v.stream for v in (marked or sharing)}
-        names = ", ".join(sorted(v.stream.value for v in sharing))
-        reason = (
-            "the default valuation paid this stream in full under D57 where the shared inverter "
-            "budget would have cut it"
-            if marked
-            else "the record carries no shared-budget note, which cannot be told apart from a "
-            "reworded one, so the check fails closed"
-        )
-        lead = (
-            "UNDERWRITING BASIS (underwriting_basis_v1): HELD OUT OF THE PRICED FLOOR AS "
-            f"CONDITIONAL UPSIDE because {names} all hold the same inverter capacity and {reason}. "
-            "The whole stream is held out, not the 'cut to' fraction, because the de-rated MW is "
-            "not on the result. Released when WP-SIZE-03 enforces the shared power budget in the "
-            "solver. The D57 assumed-approval register is not adopted on underwriting_basis_v1."
-        )
-        unlock = "underwriting_basis_v1: WP-SIZE-03 solver-level shared power budget"
+    def _price_stacking(
+        self,
+        floor: list[ValueStreamResult],
+        upside: list[ValueStreamResult],
+        result: OptimisationResult,
+        site: SiteModel,
+    ) -> tuple[list[ValueStreamResult], list[ValueStreamResult], list[str]]:
+        """WP-SIZE-03: each held sale in the floor earns only on the MW the dispatch held for it."""
+        targets = {
+            v.stream
+            for v in floor
+            if v.stream in HELD_STREAMS
+            and is_priced_floor(v)
+            and not any(w.startswith(STACKING_NOTE_PREFIX) for w in v.warnings)
+        }
+        if not targets:
+            return floor, upside, []
+        alloc = self._stacking.handed_out(site.site_id, result.selected_power_kw)
+        cut = [w for w in result.warnings if w.startswith(HOLD_CUT_PREFIX)]
+        fail: str | None = None
+        if alloc is None:
+            fail = (
+                "the dispatch at the selected power was not built with this basis's stacking "
+                "allocation (the inner engine never resolved the evidence-gated constraints at "
+                f"{result.selected_power_kw} kW), so what it held cannot be shown"
+            )
+        elif cut:
+            fail = (
+                "the constraint compiler had to cut a stacking hold to fit a contracted "
+                "reservation or the site's own obligation, so the held MW is below the allocation "
+                f"({cut[0]})"
+            )
+        result_notes: list[str] = []
         new_floor: list[ValueStreamResult] = []
         for v in floor:
             if v.stream not in targets:
                 new_floor.append(v)
                 continue
-            held = ValueStreamResult.model_validate(
-                {
-                    **dict(v),
-                    "firmness": Firmness.CONDITIONAL,
-                    "gate_status": "conditional",
-                    "unlock_condition": "; ".join(u for u in (unlock, v.unlock_condition) if u),
-                    "warnings": [lead, DEFAULT_NOTES_DELIMITER, *v.warnings],
-                }
+            share = None if alloc is None else alloc.streams.get(v.stream)
+            why = fail
+            if why is None and (share is None or share.claim_kw <= 0):
+                why = (
+                    f"the valuation priced {v.stream.value} but the stacking allocation claims no "
+                    "MW for it, so the two disagree about the volume"
+                )
+            if why is not None:
+                held = ValueStreamResult.model_validate(
+                    {
+                        **dict(v),
+                        "firmness": Firmness.CONDITIONAL,
+                        "gate_status": "conditional",
+                        "unlock_condition": "; ".join(
+                            u
+                            for u in (
+                                "underwriting_basis_v1: a dispatch built with the stacking "
+                                "allocation (WP-SIZE-03)",
+                                v.unlock_condition,
+                            )
+                            if u
+                        ),
+                        "warnings": [
+                            f"{STACKING_NOTE_PREFIX}: HELD OUT OF THE PRICED FLOOR AS CONDITIONAL "
+                            f"UPSIDE because {why}. The check fails closed.",
+                            DEFAULT_NOTES_DELIMITER,
+                            *v.warnings,
+                        ],
+                    }
+                )
+                (upside if held.stream in GATED_UPSIDE_STREAMS else new_floor).append(held)
+                continue
+            assert alloc is not None and share is not None
+            f = share.fraction
+            statement = alloc.statement(v.stream)
+            if f <= 0:
+                new_floor.append(
+                    ValueStreamResult.model_validate(
+                        {
+                            **dict(v),
+                            "firmness": Firmness.EXCLUDED,
+                            "gate_status": "closed",
+                            "annual_revenue_gbp": 0.0,
+                            "annual_cost_gbp": 0.0,
+                            "warnings": [
+                                f"{STACKING_NOTE_PREFIX}: EXCLUDED AT GBP 0 because the dispatch "
+                                f"held no MW for this sale once the stacking rules were applied. "
+                                f"{statement}",
+                                DEFAULT_NOTES_DELIMITER,
+                                *v.warnings,
+                            ],
+                        }
+                    )
+                )
+                continue
+            revenue = round(v.annual_revenue_gbp * f, 2)
+            cost = round(v.annual_cost_gbp * f, 2)
+            new_floor.append(
+                ValueStreamResult.model_validate(
+                    {
+                        **dict(v),
+                        "annual_revenue_gbp": revenue,
+                        "annual_cost_gbp": cost,
+                        "warnings": [
+                            f"{STACKING_NOTE_PREFIX}: priced on the MW the dispatch held for it. "
+                            f"GBP {v.annual_revenue_gbp:,.2f} x {f:.6f} = GBP {revenue:,.2f} "
+                            f"revenue (cost GBP {v.annual_cost_gbp:,.2f} x {f:.6f} = GBP "
+                            f"{cost:,.2f}). {statement}",
+                            DEFAULT_NOTES_DELIMITER,
+                            *v.warnings,
+                        ],
+                    }
+                )
             )
-            (upside if held.stream in GATED_UPSIDE_STREAMS else new_floor).append(held)
-        return new_floor, upside
+        if alloc is not None:
+            result_notes.append(
+                f"{STACKING_NOTE_PREFIX} at {alloc.power_kw:,.3f} kW: "
+                + " ".join(alloc.statement(s) for s in sorted(alloc.streams, key=str))
+                + " "
+                + " ".join(alloc.notes)
+            )
+        return new_floor, upside, result_notes

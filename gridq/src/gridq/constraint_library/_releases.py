@@ -13,4 +13,10 @@ RELEASES: Final[dict[str, str]] = {
     # decision placeholders in the package docstrings became D176 to D179, and the version
     # constant moved. No row, bound or default changed. 1.0.0 is the branch release, unedited.
     "1.0.1": "sha256:97d71c579cbb1f62697219ee7112935c76e77444374f911b80b375e59d6e3f75",
+    # 1.1.0, a minor (WP-SIZE-03, D-NEW-SIZE03-5): two constraints added, commitment_stacking_hold
+    # (the stacking_hold_up / stacking_hold_down kinds, subordinate to contracts, and the new
+    # availability_reserve_aggregate_down row) and commitment_sale_bar (`sale_bar_mask`, read by
+    # the solver's DFS price and export bound). No existing row, bound or default changed: with no
+    # such descriptor on the seam every model is byte-identical to 1.0.1.
+    "1.1.0": "sha256:71fa4206e62588111bc34ff42612ab218f027bfe509980ccbf849ff7ac5d8578",
 }

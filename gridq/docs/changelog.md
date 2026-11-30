@@ -3,6 +3,35 @@
 All meaningful changes to this project. Newest first. Dates are ISO (YYYY-MM-DD).
 (Canonical location; the former top-level `CHANGELOG.md` now points here.)
 
+## 2026-11-27 — WP-SIZE-03: enforced stacking exclusivity (`stacking_rules_table`) on `underwriting_basis_v1`
+
+- **New `gridq.underwriting.stacking_table`** releases `stacking_rules_table` 1.0.0 (spec A5-03, §7.6;
+  D-NEW-SIZE03-1 to -3, renumbered at merge): Elexon's FMR-RSR "Revenue Stacking Requirements" v3.0 Tables 3
+  to 5 (jumping, splitting, co-delivery), transcribed cell by cell for the 14 sub-markets GridQ's sales map to,
+  with NESO's DFS Stacking List v.2 overlay for DFS × CM. Every rule cites a `SourceQuote` (URL, version,
+  clause; retrieved 2026-11-27) and every source document's retrieval is hashed. Silence is not permission.
+  The table hash is on `UnderwritingBasis` (`stacking_table_version`, `stacking_table_hash`), so in
+  `input_hash`. `RULE_TABLE_HASH` is unchanged.
+- **New `gridq.underwriting.stacking`** (D-NEW-SIZE03-4, -5, -7): the allocator turns the table into
+  per-candidate dispatch constraints (stacking holds up and down for BM and DC/DM/DR, outside the windows of
+  any sale they may only take turns with; a DFS sale bar all year when the basis does not admit DFS; a
+  wholesale export bar in local-flex award windows), the `StackingEnforcer` the engine owns, and
+  `audit_schedule`, an independent half-hourly oracle for "no MW sold twice".
+- **Constraint library 1.1.0** (minor): `commitment_stacking_hold` (holds summed into the up reserve row and a
+  new `availability_reserve_aggregate_down`, subordinate to contracts, a cut warned) and `commitment_sale_bar`
+  (`sale_bar_mask`). `milp_solver` reads the bars in two guarded places (the DFS price and the export bound);
+  with no such descriptor every model is byte-identical, so the study basis and every default run are unchanged.
+- **`UnderwritingEngine` post-pass** (D-NEW-SIZE03-6): D100's whole-stream demotion is retired. Each priced BM
+  or DC/DM/DR stream is scaled to the calendar-weighted share of its claim the dispatch held at the selected
+  power, with the arithmetic on the stream; it fails closed when the dispatch was not built with the
+  allocation. The basis note drops the D100 sentence and the DFS KNOWN LIMITATION. Plug-in 1.1.0.
+- **Tests:** `tests/test_stacking_exclusivity.py` (new, 36; a real 7-day January MILP on a SYNTHETIC site with a
+  SYNTHETIC award and SYNTHETIC BM evidence), `tests/test_underwriting_basis_v1.py` (D100 tests replaced by
+  three stacking post-pass tests), `tests/test_constraint_library.py` (version pin 1.1.0).
+- **Asks (person-only):** Piclo's platform terms; the ENA Primacy Rules and the ENA-hosted agreement (HTTP 403);
+  each local-flex award's product and direction (DNO); confirmation FMR-RSR v3.0 is current (Elexon); the DSO
+  position on wholesale trading inside an award window (a blank cell).
+
 ## 2026-11-26 — WP-SITE-06: ramp, RVC and ride-through screens with a PSAL handoff (`gridq.ramp_ridethrough`)
 
 - **New package `gridq.ramp_ridethrough`** releases `ramp_ridethrough_screen` (spec A3-03, A3-04;

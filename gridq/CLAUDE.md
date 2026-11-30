@@ -30,8 +30,10 @@ the grid with contracted deliverable flexibility, and underwrite both to lender-
 > `gridq.underwriting`** (WP-UW-01; `docs/decisions.md` D90 to D102). It loads only through
 > `gridq.extensions.load_plugin("gridq.underwriting")` (D99), and `UnderwritingEngine` loads it when built
 > (D102). `UnderwritingEngine` hands a tighten-only, evidence-gated stream registry to a plain `MilpEngine`
-> (D90). **`gridq run` and the app are not wired to it yet** (WP-UW-04, D102), and solver-level stacking and
-> the shared power budget wait on WP-SIZE-03 (D100). So every default run still follows the rule below. The
+> (D90). Stacking exclusivity is enforced in the solver on that basis only (WP-SIZE-03,
+> `gridq.underwriting.stacking_table` / `.stacking`, D-NEW-SIZE03-1 to -7, which retire D100); the default
+> registry carries none of it. **`gridq run` and the app are not wired to it yet** (WP-UW-04, D102). So every
+> default run still follows the rule below. The
 > ADR is `atlas/roadmap/adr/ADR-D3.md`; the text below is unchanged.
 
 > **THIS SUPERSEDES EVERY OTHER INSTRUCTION IN THIS CODEBASE ON STREAM ELIGIBILITY, INCLUDING

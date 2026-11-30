@@ -69,6 +69,29 @@ CATALOGUE: Final[tuple[ConstraintSpec, ...]] = (
         _BOTH,
     ),
     ConstraintSpec(
+        "commitment_sale_bar",
+        Family.COMMITMENT,
+        "commitments",
+        "a sale the stacking rules bar earns nothing in the windows: the DFS price is zeroed and "
+        "wholesale export is fixed at zero there",
+        ("dfs price (objective coefficient)", "export (upper bound)"),
+        ("dispatch descriptor parameters: AvailabilityCommitment (sale_bar)",),
+        _BOTH,
+    ),
+    ConstraintSpec(
+        "commitment_stacking_hold",
+        Family.COMMITMENT,
+        "commitments",
+        "net injection + summed held kW <= the envelope (up); net withdrawal + summed held kW <= "
+        "the envelope (down), inside the hold's windows",
+        ("availability_reserve_aggregate", "availability_reserve_aggregate_down"),
+        (
+            "dispatch descriptor parameters: AvailabilityCommitment "
+            "(stacking_hold_up, stacking_hold_down)",
+        ),
+        _BOTH,
+    ),
+    ConstraintSpec(
         "connection_kva_polygon",
         Family.CONNECTION,
         "connection",

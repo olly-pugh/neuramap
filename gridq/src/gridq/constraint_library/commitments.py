@@ -5,6 +5,12 @@ committed kW fits inside the deliverable envelope, so no kW is double-sold) and
 ``commitment_held_state_of_energy`` (``soe_t ≥ soe_floor + held/η_dis`` through the windows, B-01 +
 D-169). The kind registry below says how every descriptor kind on the dispatch seam is treated.
 
+Library 1.1.0 (WP-SIZE-03, D-NEW-SIZE03-5) adds two kinds a stacking allocator emits:
+``stacking_hold_up`` / ``stacking_hold_down`` (``commitment_stacking_hold``: MW a sale holds in each
+direction, summed into the up aggregate row and a new down aggregate row) and ``sale_bar``
+(``commitment_sale_bar``: a sale the rules bar in the windows, read by the solver's objective and
+export bound through `sale_bar_mask`). With no such descriptor on the seam nothing here changes.
+
 Descriptors arrive structurally (`CommitmentDescriptor`): the library reads ``constraint_id``,
 ``kind`` and the typed ``parameters`` payload (an IC-12 `AvailabilityCommitment`) and nothing else,
 so it never imports the value-stack code that builds them. Moved verbatim from
@@ -21,7 +27,7 @@ from typing import Any, Protocol
 import numpy as np
 import pandas as pd
 
-from gridq.schemas import AvailabilityCommitment
+from gridq.schemas import AvailabilityCommitment, MarketStream
 
 # The kind→treatment registry (W7-2, C026): every DispatchConstraintDescriptor kind arriving on
 # the ``problem.constraints`` seam is one of —
@@ -42,6 +48,21 @@ from gridq.schemas import AvailabilityCommitment
 STRUCTURAL_KINDS = frozenset({"connection_limit", "throughput_cap", "export_limit"})
 COMPILED_KINDS = frozenset({"availability_window", "held_state_of_energy"})
 DEFERRED_KINDS = frozenset({"deliverability"})
+# WP-SIZE-03 (library 1.1.0). A stacking hold is the MW a sale holds in one direction through its
+# windows, as a stacking allocator resolved it for one candidate. ``up`` sums into the same
+# aggregate row as ``availability_window``; ``down`` sums into its mirror,
+# ``availability_reserve_aggregate_down`` (net withdrawal plus the summed held kW inside the same
+# envelope). A hold with NO payload is a slot that holds nothing at this candidate (the allocator
+# resolved zero MW, which `AvailabilityCommitment` cannot carry); it compiles nothing and is not the
+# LIT-E-01 "declared, not contracted" case, because the allocator states the zero on the result.
+# A hold is not an IC-12 commitment to a counterparty, so the deliverability producer, which reads
+# ``availability_window`` and ``held_state_of_energy`` only, never asserts a gate fact from one.
+STACKING_HOLD_KINDS = frozenset({"stacking_hold_up", "stacking_hold_down"})
+# A sale bar is not a row: the solver reads it through `sale_bar_mask` (the DFS price and the export
+# bound), so the compiler passes over it.
+SALE_BAR_KINDS = frozenset({"sale_bar"})
+#: Opens the warning a stacking hold the compiler had to cut carries (WP-SIZE-03).
+HOLD_CUT_PREFIX = "STACKING HOLD CUT"
 
 
 class CommitmentDescriptor(Protocol):
@@ -162,9 +183,23 @@ def compile_commitments(
     # LIT-E-01/LIT-E-02 (2026-08-13): every compilable descriptor that arrives WITHOUT a typed
     # payload, in seam order. Collected rather than skipped silently — see the warning below.
     declared_only: list[str] = []
+    # WP-SIZE-03: the summed kW the stacking holds reserve for downward response (absorbing power).
+    committed_down = np.zeros(len(envelope), dtype=float)
+    holds: list[tuple[AvailabilityCommitment, np.ndarray, str]] = []
     for d in list(descriptors):
         if d.kind in STRUCTURAL_KINDS or d.kind in DEFERRED_KINDS:
             continue  # enforced by the model's own construction / not a dispatch-time constraint
+        if d.kind in SALE_BAR_KINDS:
+            continue  # read by `sale_bar_mask` (objective and export bound), not a row
+        if d.kind in STACKING_HOLD_KINDS:
+            hold = d.parameters
+            if hold is None:
+                continue  # a slot holding nothing at this candidate (see the registry note)
+            hold_mask = commitment_mask(hold, timestamps)
+            if not hold_mask.any():
+                continue  # the hold's windows fall outside this horizon: nothing to reserve here
+            holds.append((hold, hold_mask, d.kind))
+            continue
         if d.kind not in COMPILED_KINDS:
             warnings.append(
                 f"dispatch constraint kind '{d.kind}' (id '{d.constraint_id}') is not "
@@ -248,6 +283,29 @@ def compile_commitments(
             "commitment payload (committed_power_kw, optional held_energy_kwh, windows, tenor, "
             "provenance) on the descriptor and the reservation compiles and binds."
         )
+    # WP-SIZE-03: stacking holds are SUBORDINATE to every contracted reservation and to the
+    # site's own load-service obligation. A hold is the allocator's answer to how much MW a sale may
+    # hold, not a contract, so where a contract or the site's obligation already uses the
+    # envelope the hold takes only the residual, and the cut is stated (never a silently
+    # infeasible model, never a silently smaller figure: `HOLD_CUT_PREFIX` lets the underwriting
+    # post-pass fail closed).
+    for hold, hold_mask, kind in holds:
+        want = np.where(hold_mask, float(hold.committed_power_kw), 0.0)
+        if kind == "stacking_hold_up":
+            got = np.minimum(want, np.clip(envelope - committed, 0.0, None))
+            committed += got
+        else:
+            got = np.minimum(want, np.clip(envelope - committed_down, 0.0, None))
+            committed_down += got
+        short = hold_mask & (got < want - 1e-9)
+        if short.any():
+            warnings.append(
+                f"{HOLD_CUT_PREFIX} '{hold.commitment_id}' wanted "
+                f"{round(float(hold.committed_power_kw), 3)} kW but a contracted reservation or "
+                f"the site's own obligation left less in {int(short.sum())} instant(s) (min "
+                f"{round(float(np.min(got[short])), 3)} kW); the sale holds only what remains."
+            )
+        compiled.append((hold, hold_mask, kind))
     # ONE aggregate availability constraint (adoption review W7-2): at every instant the
     # SUM of committed kW across overlapping windows must fit inside the deliverable
     # envelope — two 150 kW awards on one battery reserve 300 kW, never max(150, 150).
@@ -271,4 +329,45 @@ def compile_commitments(
             name="availability_reserve_aggregate",
             mask=xr.DataArray(agg_mask, coords=[coords]),
         )
+    # WP-SIZE-03: the downward mirror. A sale that holds MW for downward response (a bid, a low
+    # frequency-response leg) needs that much room to absorb on top of what the dispatch already
+    # withdraws: ``charge − discharge − export ≤ envelope − Σ held_down``. Built only when a
+    # stacking hold reserves downward MW, so every existing model is unchanged.
+    # The holds were cut to the envelope above, so this row is feasible by construction.
+    down_mask = committed_down > 0
+    if down_mask.any():
+        net_withdrawal = (charge - discharge - export) if export is not None else charge - discharge
+        model.add_constraints(
+            net_withdrawal <= xr.DataArray(envelope - committed_down, coords=[coords]),
+            name="availability_reserve_aggregate_down",
+            mask=xr.DataArray(down_mask, coords=[coords]),
+        )
     return compiled, warnings, committed
+
+
+def sale_bar_mask(
+    descriptors: Iterable[CommitmentDescriptor],
+    stream: MarketStream,
+    timestamps: pd.DatetimeIndex,
+) -> np.ndarray | None:
+    """The instants a ``sale_bar`` descriptor bars ``stream``'s sale, or ``None`` when none does.
+
+    A bar is a rule's answer that the sale may not be made in those windows at all (WP-SIZE-03): the
+    solver zeroes the stream's price there (DFS) or its flow (wholesale export). ``None`` keeps
+    every model without a bar byte-identical. The payload names the barred stream and its windows;
+    its ``committed_power_kw`` records the unit power the bar was resolved at, and the bar covers
+    the whole unit. A payload-less bar names no stream, so no stream reads it.
+    """
+    found = False
+    barred = np.zeros(len(timestamps), dtype=bool)
+    for d in descriptors:
+        if d.kind not in SALE_BAR_KINDS:
+            continue
+        bar = d.parameters
+        if bar is None:
+            continue  # a bar must name its stream; a payload-less one is not this stream's
+        if bar.stream != stream:
+            continue
+        found = True
+        barred |= commitment_mask(bar, timestamps)
+    return barred if found else None

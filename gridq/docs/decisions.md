@@ -4,6 +4,162 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
 
 ---
 
+### D-NEW-SIZE03-7 — An independent oracle audits the schedule: "no MW sold twice" is checked, not assumed
+
+- **Date:** 2026-11-27
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (delegation DEL-2026-11-25-1,
+  WP-SIZE-03). Executed for Olly. It is not the owner's own words. The number is a branch placeholder,
+  renumbered at merge.
+- **Decision.** `gridq.underwriting.stacking.audit_schedule` re-reads the allocation's windows and the solved
+  schedule and, per half-hour, checks: up, `discharge + export − charge + contracted kW + Σ held up ≤ envelope`;
+  down, `charge − discharge − export + Σ held down ≤ envelope`; no two sales that may only jump, or are exclusive,
+  both hold MW, and no held sale holds MW inside a local-flex award window it may only take turns with; no DFS
+  price in a barred half-hour; no export in a barred half-hour. "Sold twice" means two exclusive claims on one MW
+  in one period; cited co-delivery (the same MW paid by two counterparties where the rules enable it) is not a
+  double sale.
+- **Reason.** The acceptance criterion must fail if the compiler or the allocator is wrong, so it cannot be
+  checked by the code that builds the constraint.
+- **Alternatives considered.** Asserting the LP rows exist (tests the builder, not the outcome); a property test
+  over random schedules (no solver in the loop).
+- **Consequences.** `tests/test_stacking_exclusivity.py::test_acceptance_no_mw_is_sold_twice_in_any_period`
+  audits a real MILP; `test_the_oracle_catches_the_double_sale_the_default_dispatch_makes` proves the audit
+  fails the plain registry's dispatch on the same site.
+
+### D-NEW-SIZE03-6 — The post-pass prices each held sale on the MW the dispatch held; D100 is retired
+
+- **Date:** 2026-11-27
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (delegation DEL-2026-11-25-1,
+  WP-SIZE-03). Executed for Olly. It is not the owner's own words. The number is a branch placeholder,
+  renumbered at merge.
+- **Decision.** `UnderwritingEngine` owns a `StackingEnforcer`; `_price_stacking` replaces D100's
+  `_hold_shared_budget`. For each priced Balancing Mechanism or DC/DM/DR stream, it looks up the allocation
+  handed out at the result's `selected_power_kw`, and scales revenue and cost by
+  `f = Σ w·held ÷ Σ w·claim`, where `w` is (days of that month and weekday in the metered period, else the 2025
+  calendar) × segment seconds. The arithmetic and the allocation are written on the stream; the default
+  valuation's D57 note stays below `DEFAULT_NOTES_DELIMITER`. `f = 0` is EXCLUDED at GBP 0. It fails closed to
+  CONDITIONAL when no allocation was handed out at that power, when the compiler cut a hold
+  (`HOLD_CUT_PREFIX`), or when the allocator claims no MW for a stream the valuation priced. The basis gains
+  `stacking_table_version` and `stacking_table_hash` (validated against the installed table, so in
+  `input_hash`), its note states the enforcement, the D100 sentence and the DFS KNOWN LIMITATION are removed,
+  and the plug-in goes to 1.1.0.
+- **Reason.** D100 demoted the whole stream because the held MW was not on the result. It now is, on the
+  allocation the dispatch was built with, so the honest figure is the held share, not zero and not the full
+  claim.
+- **Alternatives considered.** Reading the held MW back from the schedule (the schedule has no per-sale field;
+  a CORE schema change); keeping D100 beside the new pass (it would demote streams that are now enforced).
+- **Consequences.** `tests/test_underwriting_basis_v1.py::test_held_sales_are_priced_on_the_mw_the_dispatch_held`,
+  `test_a_dispatch_not_built_with_the_allocation_fails_closed`,
+  `test_a_priced_sale_the_allocation_claims_nothing_for_fails_closed`. The test stub now resolves the gated
+  seam at its selected power, as every production solver does.
+
+### D-NEW-SIZE03-5 — Enforcement is in the solver: stacking holds, a down reserve row and sale bars (library 1.1.0)
+
+- **Date:** 2026-11-27
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (delegation DEL-2026-11-25-1,
+  WP-SIZE-03). Executed for Olly. It is not the owner's own words. The number is a branch placeholder,
+  renumbered at merge.
+- **Decision.** `gridq.underwriting.stacking.allocate` cuts the year into month × weekday × segment cells (the
+  segment edges are midnight and every award window's start and end), groups them by the set of awards active
+  (the signature), and allocates held sales per signature in priority order. Each held sale emits
+  `stacking_hold_up` and `stacking_hold_down` descriptors (payload `None` where it holds nothing at that
+  candidate) with ids that depend on the site only (`stacking_hold_<stream>_<dir>_<base|lf_sha8>`), so the
+  per-candidate re-resolution always finds the slot. A barred sale emits a `sale_bar` (DFS all year;
+  wholesale export in the windows of a sale it may only jump with). Every evidence-gated stream carries the
+  whole set; the seam keeps the first copy. Constraint library 1.1.0 adds `commitment_stacking_hold` (holds
+  summed into the up reserve row and a new `availability_reserve_aggregate_down` row; holds are subordinate
+  to contracts and the site's own obligation and a cut is warned with `HOLD_CUT_PREFIX`) and
+  `commitment_sale_bar` (`sale_bar_mask`, read by `milp_solver` to zero the DFS price and fix export at zero).
+  With no such descriptor every model is byte-identical.
+- **Reason.** A stacking rule enforced only at valuation lets the dispatch spend MW the result has sold.
+  Fixed holds keep the MILP linear and the CORE edit to two guarded lines.
+- **Alternatives considered.** Co-optimising each sale's held MW as a decision variable priced in the
+  objective (the stronger form; it needs every sale's rate in the CORE objective and a schedule field per sale,
+  so it is handed to WP-SIZE-06/09 with the energy-sustainability rows). Demoting at valuation only (D100).
+- **Consequences.** Stated limitations, on every allocation: held MW's stored-energy sustainability
+  (WP-SIZE-06), import-headroom deliverability of a downward hold (WP-SIZE-09), and a local-flex award's
+  direction (held upward, as compiled; a data ask). `_releases.RELEASES["1.1.0"]` records the hash.
+
+### D-NEW-SIZE03-4 — Which sales are present: contracts by declaration, market sales by admission
+
+- **Date:** 2026-11-27
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (delegation DEL-2026-11-25-1,
+  WP-SIZE-03). Executed for Olly. It is not the owner's own words. The number is a branch placeholder,
+  renumbered at merge.
+- **Decision.** Local flexibility is present wherever the site declares an award: its windows bind whether
+  or not the basis admits its GBP. The Balancing Mechanism, DC/DM/DR and DFS are present only where the
+  evidence gate admits them. Wholesale export is always present, because the export overlay always runs. The
+  Capacity Market co-delivers with every sale, so it constrains nothing. A sale the basis does not admit never
+  shapes the dispatch: DFS outside the floor is barred all year. A held sale claims the valuation's own volume
+  (`sellable_volume_mw` at the D57 portfolio aggregate, untruncated, so it can only hold more), and only when the
+  site records a consented agreed rate; otherwise it claims nothing.
+- **Reason.** Presence must not depend on the candidate (the ids would differ between candidates), and a sale
+  the floor excludes must not earn inside the dispatch (the WP-UW-01 KNOWN LIMITATION).
+- **Alternatives considered.** Presence by claim > 0 (candidate-dependent); barring DFS only in its called
+  periods when unadmitted (it would still shape the battery's state of charge around them).
+- **Consequences.** `test_dfs_outside_the_floor_never_shapes_the_dispatch`,
+  `test_the_underwriting_dispatch_pays_no_dfs_price`, `test_ids_are_candidate_independent`.
+
+### D-NEW-SIZE03-3 — A pair takes the most permissive stacking form the table enables; silence is not permission
+
+- **Date:** 2026-11-27
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (delegation DEL-2026-11-25-1,
+  WP-SIZE-03). Executed for Olly. It is not the owner's own words. The number is a branch placeholder,
+  renumbered at merge.
+- **Decision.** For each pair, the effective status per mode is the most restrictive cell over both table
+  orientations and every mapped sub-market, loosened only by a cited overlay. The relation is co-delivery if
+  co-delivery is enabled, else split if splitting is, else jump if jumping is, else exclusive. `Y-SD` enables a
+  form only when both directions are known and equal. Blank, `N` and `N/A` do not enable it (as D95), and a blank
+  cell that decided a pair carries a data ask. Priority when MW is contested is CM > local flex > DC/DM/DR > BM >
+  DFS > wholesale (breach cost; never a price). Resulting relations: CM co-delivers with all; LF × DFS
+  co-deliver; LF × BM, LF × DC, LF × WM and DFS × WM jump; DC × BM, DC × WM and BM × WM split; BM × DFS and
+  DC × DFS are exclusive.
+- **Reason.** The FMR is a minimum System Operators must enable; GridQ may not assume a discretionary
+  permission no one has granted.
+- **Alternatives considered.** Majority over sub-markets; treating a blank as permitted.
+- **Consequences.** `test_every_pair_resolves_to_its_decided_relation_in_both_orders`,
+  `test_a_blank_cell_that_decides_a_pair_carries_a_data_ask`, `test_the_table_agrees_with_every_d95_gate_rule`
+  (FMR-RSR v3.0 answers D95's open DFS × DC/DM/DR ask: neither jumping nor splitting is enabled; the next
+  rule-table version can retire that data ask).
+
+### D-NEW-SIZE03-2 — GridQ's sales map onto FMR-RSR sub-markets; a local-flex award is SA-OU, direction unknown
+
+- **Date:** 2026-11-27
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (delegation DEL-2026-11-25-1,
+  WP-SIZE-03). Executed for Olly. It is not the owner's own words. The number is a branch placeholder,
+  renumbered at merge.
+- **Decision.** BM → BM; DC/DM/DR → DC, DM and DR (most restrictive); DFS → DFS; CM → CM; WHOLESALE_P415 → WM;
+  LOCAL_FLEX_PICLO → SA-OU (2&15) and SA-OU (DA&WA) (most restrictive). Directions: CM, DFS and WM up; BM and DC
+  both; local flex unknown.
+- **Reason.** An award is availability held through fixed contract windows with utilisation on call, which is
+  the FMR's Scheduled Availability + Operational Utilisation. The award record states neither its product nor
+  its direction, so neither is assumed.
+- **Alternatives considered.** VA-OU or OU (the record cannot tell them apart; SA-OU is the more restrictive
+  read for the pairs that matter).
+- **Consequences.** A DNO data ask for each award's product and direction (`UNKNOWN_ASKS`).
+
+### D-NEW-SIZE03-1 — `stacking_rules_table` 1.0.0 is a transcription of Elexon FMR-RSR v3.0, with a NESO DFS overlay
+
+- **Date:** 2026-11-27
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (delegation DEL-2026-11-25-1,
+  WP-SIZE-03). Executed for Olly. It is not the owner's own words. The number is a branch placeholder,
+  renumbered at merge.
+- **Decision.** New module `gridq.underwriting.stacking_table`: Tables 3 to 5 of the Market Facilitator's
+  Flexibility Market Rule FMR-RSR "Revenue Stacking Requirements" v3.0 (released 12/05/2026, effective
+  11/06/2026; sections 1 to 4 legally binding), transcribed cell by cell for the 14 sub-markets GridQ's sales map
+  to, plus one overlay: DFS × CM co-delivery Y-SD from NESO's DFS Stacking List v.2 and DFS rule 4.7.8(a). Each
+  cited passage is a `SourceQuote` (retrieved 2026-11-27); every source document's retrieval is recorded with its
+  SHA-256 (`RETRIEVALS`). The whole table is hashed (`STACKING_TABLE_HASH`) and stated on the basis.
+  `gridq.underwriting.rules` is not edited, so `RULE_TABLE_HASH` is unchanged.
+- **Reason.** The FMR is the one binding, public, current statement of what every System Operator must
+  enable, across NESO's and the DSOs' markets. NESO's 2022 BOA/frequency-response note is older and narrower.
+- **Alternatives considered.** Per-market NESO documents only (no DSO coverage); the ENA Primacy Rules (not
+  retrieved: referenced by the ENA Flexibility Services Standard Agreement v3.0 but not published with it).
+- **Consequences.** Not transcribed, held as asks (binding data rule): Piclo's platform terms, the ENA Primacy
+  Rules (the ENA's copy of the agreement refused the request, HTTP 403), each award's product and direction, and
+  confirmation that v3.0 is current. `test_the_transcription_matches_the_published_cells`,
+  `test_every_rule_cites_its_source_with_url_version_clause_and_retrieval`, `test_the_table_is_hashed_and_pinned`,
+  `test_the_underwriting_rule_table_is_untouched`.
+
 ### D204 — Reconciliation of the five WP-SITE-06 rulings, and where the build departs
 
 - **Date:** 2026-11-26
@@ -2876,6 +3032,9 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
   exists. None does, so `gridq.underwriting.engine.D57_BUDGET_NOTE_PREFIX` copies the literal prefix; requesting a
   constant is an open item. Tests: `test_shared_power_budget_is_held_out_of_the_floor` (three cases),
   `test_one_budget_sharing_stream_is_not_held_for_the_budget`.
+- **Superseded (2026-11-27)** by D-NEW-SIZE03-6: WP-SIZE-03 enforces the stacking rules in the solver and the
+  post-pass prices each held sale on the MW the dispatch held. `_hold_shared_budget` and its two tests are
+  removed.
 
 ### D99 — The basis lives in a non-CORE package loaded through `gridq.extensions.load_plugin`
 
