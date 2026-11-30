@@ -3,6 +3,43 @@
 All meaningful changes to this project. Newest first. Dates are ISO (YYYY-MM-DD).
 (Canonical location; the former top-level `CHANGELOG.md` now points here.)
 
+## 2026-11-26 — WP-THERM-12: thermal-flex contract, demand increase (pre-cooling), IC-11 1.2.0
+
+- **IC-11 1.2.0** (`gridq.contracts.thermal_flex`; roadmap NEW-IC-11-TURNUP, B2-04; D-NEW-THERM12-1
+  to -5, numbered at merge) releases `thermal_flex_turn_up`.
+  - Two companion payloads exist only at 1.2.0: `ThermalTurnUpAvailability` (a turn-up curve per
+    cell, bound to its reduction surface by content hash) and `TurnUpInstruction` (`direction:
+    "increase"`, and `buys`, the reduction it is bought for).
+  - The three reduction payloads gain only `"1.2.0"` in their literal. The six 1.0.0 and 1.1.0
+    schemas are archived and pinned, and every older fixture keeps its golden hash.
+  - **No turn-up capability is a statement, distinct from unknown** (`NoTurnUpCapability`), and an
+    increase sent to it is refused `direction_not_offered`, the one new reason code.
+  - **A declared turn-up kW is firm in the same sense as a reduction kW,** and each point carries a
+    `Payback` bracket: a ceiling and a floor on the energy returned below baseline, a peak and a
+    recovery time. A reduction chained to its pre-cool keeps its declared kW, and its rebound falls
+    by at least the floor (`chained_rebound`; `net_energy_kwh` gives the exact net-energy bracket).
+  - Tag `contracts/ic11-thermal-flex/v1.2.0` is for the integrator to create at merge.
+- **Producer: `gridq.thermal.turn_up`** certifies turn-up on the WP-THERM-03 plant model as the mirror
+  of D169 (capacity, rate, loop band, hall band with the maximum-RH floor, payback), with the payback
+  bracket. The SYNTHETIC base fixture has turn-up in every cell; the tight one declares
+  `no_spare_capacity`. Evidence class modelled.
+- **Live admission: `gridq.thermal.admission.admit`** refuses a pre-cool that would take the measured
+  point outside the binding limits (`it_safety_limit`), by superposition of the certificate's forced
+  response and the measured state's free decay. It also refuses unknown or stale telemetry and a
+  running payback.
+- **Tests.**
+  - `tests/contracts/test_ic11_v120.py`: conformance, nine plant-model fixtures in
+    `fixtures/ic11_v120/` and nine contract mutants.
+  - `tests/thermal/test_thermal_turn_up.py`: every declared turn-up point is held, stays inside every
+    limit and inside its payback bracket against an independent Euler oracle on seven path kinds, and
+    first law closes. Admission agrees with the contract at rest, refuses cold measured states, and
+    is sound on what it admits.
+  - `tests/thermal/test_thermal_turn_up_mutations.py`: six guard mutants.
+- **Not built (recorded in D-NEW-THERM12-5):** starting extra chillers for a turn-up (`stage_up`), and
+  the turn-up band edges, which would move the reduction surface.
+- **Person-only asks, unchanged:** the ASHRAE TC9.9 figures still need checking against the standard;
+  no real plant data, BMS telemetry or standing-loss coefficient is held, so the payback is modelled.
+
 ## 2026-11-26 — Integration: WP-SITE-04 merged into `roadmap/p1-foundations`
 
 - **D-numbers.** WP-SITE-04's six placeholders took D170 to D175 (SITE04-1 to -6 in order), in the

@@ -1,0 +1,12 @@
+{
+ "contract": "IC-11",
+ "contract_version": "1.2.0",
+ "ack_id": "SYNTHETIC-IC11-V120-ACK-0001",
+ "instruction_id": "SYNTHETIC-IC11-V120-PRE-COOL-0001",
+ "instruction_hash": "sha256:dbcbdef1192cf8e933b4422b151369add7967c225f82dc3b72d1e725a50db369",
+ "acknowledged_at": "2027-01-12T13:01:00Z",
+ "responder_id": "SYNTHETIC-thermal-controller",
+ "response": {
+  "kind": "accepted"
+ }
+}

@@ -356,3 +356,45 @@ GOLDEN_HASHES_IC14: dict[str, str] = {
 def load_ic14(name: str) -> dict[str, Any]:
     data: dict[str, Any] = json.loads((FIXTURES_IC14 / name).read_text(encoding="utf-8"))
     return data
+
+
+#: IC-11 1.2.0 fixtures (WP-THERM-12): demand increase, produced by the thermal plant model from
+#: its SYNTHETIC fixture plant (``_ic11_v120_fixtures.py``). Their own folder, so no earlier glob
+#: or golden table changes.
+FIXTURES_IC11_V120 = FIXTURES / "ic11_v120"
+IC11_V120_FIXTURES = sorted(FIXTURES_IC11_V120.glob("ic11_*.synthetic.json"))
+
+GOLDEN_HASHES_IC11_V120: dict[str, str] = {
+    "ic11_ack_direction_not_offered.synthetic.json": (
+        "sha256:ab2a8a80609433ddbf734f79c3221bce754feb6d46ed04019a6ab30228e39451"
+    ),
+    "ic11_ack_turn_up_accepted.synthetic.json": (
+        "sha256:3d274e9f6747f74b15493dc7277fd27bcb80eb22bc1f79f4aa4ffb897919cdb4"
+    ),
+    "ic11_instruction_bought_reduction.synthetic.json": (
+        "sha256:35f9c33426f7f2c4b4fed46c9350aab83d999c87790bd7b0b78b67da6e9e6fd3"
+    ),
+    "ic11_surface_plant_model_base.synthetic.json": (
+        "sha256:7a89f852f0dc2f5bbbbe16a3bd5bc64ba57eac7f7368fbbffa481de644f23863"
+    ),
+    "ic11_surface_plant_model_tight.synthetic.json": (
+        "sha256:c31edd3382ddee5105eecfedfab4f040ee0c5d81cc44dbc935eedcff3e9618ff"
+    ),
+    "ic11_turn_up_instruction_pre_cool.synthetic.json": (
+        "sha256:dbcbdef1192cf8e933b4422b151369add7967c225f82dc3b72d1e725a50db369"
+    ),
+    "ic11_turn_up_instruction_tight.synthetic.json": (
+        "sha256:90043280c4fcce43354e69a27df81547b478d619b547307542442ee4beef5bb2"
+    ),
+    "ic11_turn_up_no_capability_tight.synthetic.json": (
+        "sha256:0378ff121deac9e674d0e2ef0a8579aaf631c0240e65d75adb9e6704a5d1f8bd"
+    ),
+    "ic11_turn_up_plant_model_base.synthetic.json": (
+        "sha256:eaa0435298caf53bfc9d2195ecd35834690760ce3c31124046a12fd5ff9e0912"
+    ),
+}
+
+
+def load_ic11_v120(name: str) -> dict[str, Any]:
+    data: dict[str, Any] = json.loads((FIXTURES_IC11_V120 / name).read_text(encoding="utf-8"))
+    return data

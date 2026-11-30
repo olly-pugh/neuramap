@@ -1,0 +1,14 @@
+{
+ "contract": "IC-11",
+ "contract_version": "1.2.0",
+ "ack_id": "SYNTHETIC-IC11-V120-ACK-0002",
+ "instruction_id": "SYNTHETIC-IC11-V120-TURN-UP-TIGHT-0001",
+ "instruction_hash": "sha256:90043280c4fcce43354e69a27df81547b478d619b547307542442ee4beef5bb2",
+ "acknowledged_at": "2027-01-12T13:01:00Z",
+ "responder_id": "SYNTHETIC-thermal-controller",
+ "response": {
+  "kind": "rejected",
+  "reason_code": "direction_not_offered",
+  "detail": "synthetic: the surface declares no turn-up capability (no_spare_capacity)"
+ }
+}

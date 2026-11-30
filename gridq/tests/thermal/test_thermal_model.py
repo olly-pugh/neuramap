@@ -94,9 +94,9 @@ def _flex_cells(s: ThermalFlexAvailability) -> list[tuple[str, str, Flex]]:
 # ------------------------------------------------------------- acceptance 1: IC-11 conformance
 
 
-def test_the_surface_is_a_valid_ic11_v1_1_0_record_and_reparses_to_itself() -> None:
+def test_the_surface_is_a_valid_ic11_record_and_reparses_to_itself() -> None:
     s = _surface()
-    assert s.contract == "IC-11" and s.contract_version == "1.1.0"
+    assert s.contract == "IC-11" and s.contract_version == "1.2.0"
     again = ThermalFlexAvailability.model_validate_json(s.model_dump_json(indent=2))
     assert again == s and again.content_hash() == s.content_hash()
     assert s.record_class == "synthetic_fixture" and s.site_id == fx.SITE_ID

@@ -3,6 +3,7 @@ IC-4 1.2.0 (WP-GRC-09) adds the IC-4 v1.1.0 file, at its hash under its tag.
 IC-12 2.1.0 (WP-UW-03, D79) adds the three IC-12 v2.0.0 files, at their hashes under their tag.
 IC-12 3.0.0 (WP-UW-07, D103/D104) adds the three IC-12 v2.1.0 files, at their hashes under their
 tag. IC-12 3.1.0 (WP-UW-17, D128 to D132) adds the three IC-12 v3.0.0 files the same way.
+IC-11 1.2.0 (WP-THERM-12) adds the three IC-11 v1.1.0 files the same way.
 
 Once IC-4, IC-1, IC-2 and IC-11 move to 1.1.0, their 1.0.0 schema files are no longer checked
 against a live model. They are kept byte for byte instead: ``--check`` verifies each archived
@@ -104,12 +105,26 @@ TAGGED_IC12_V3_0_0 = {
         "3c52e3724290081c84f3e9a7e4be88508036797f9494f22e169f912a6e710d21"
     ),
 }
+#: The three IC-11 v1.1.0 files, archived by the additive minor IC-11 1.2.0 (WP-THERM-12, demand
+#: increase), at their hashes under the tag ``contracts/ic11-thermal-flex/v1.1.0``.
+TAGGED_IC11_V1_1_0 = {
+    "ic11_thermal_flex_availability.v1.1.0.schema.json": (
+        "890f57f5034ce612ace1b9351cf916176a36f7cab76edbc3d5d91bbac4be140d"
+    ),
+    "ic11_flex_instruction.v1.1.0.schema.json": (
+        "bc1a80d78daacfd013f890b84ae3eeb84fdf96b6864f470f75b22ab02a7add37"
+    ),
+    "ic11_flex_acknowledgement.v1.1.0.schema.json": (
+        "ce76ed5908f922d6dea40ee163573407168000527916bce3680d0e57e2d0ce13"
+    ),
+}
 TAGGED = {
     **TAGGED_V1_0_0,
     **TAGGED_V1_1_0,
     **TAGGED_IC12_V2_0_0,
     **TAGGED_IC12_V2_1_0,
     **TAGGED_IC12_V3_0_0,
+    **TAGGED_IC11_V1_1_0,
 }
 
 

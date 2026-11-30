@@ -8,9 +8,10 @@
   git tag ``contracts/ic2-curtailment-scenario-set/v1.1.0``.
 - IC-13 (roadmap NEW-IC-13) identity claims and audit events: `gridq.contracts.identity` and
   `gridq.contracts.audit`, version 1.0.0, git tag ``contracts/ic13-identity-audit/v1.0.0``.
-- IC-11 (roadmap NEW-IC-11) thermal flex availability, flex instruction and acknowledgement:
-  `gridq.contracts.thermal_flex`, version 1.1.0 (reads 1.0.0), git tag
-  ``contracts/ic11-thermal-flex/v1.1.0``.
+- IC-11 (roadmap NEW-IC-11) thermal flex availability, flex instruction and acknowledgement, and
+  from 1.2.0 (NEW-IC-11-TURNUP) the turn-up availability and instruction:
+  `gridq.contracts.thermal_flex`, version 1.2.0 (reads 1.1.0 and 1.0.0), git tag
+  ``contracts/ic11-thermal-flex/v1.2.0``.
 - IC-3 ``DispatchEnvelope`` and its compiled ``ResolvedTimeline``:
   `gridq.contracts.dispatch_envelope`, version 1.0.0, git tag
   ``contracts/ic3-dispatch-envelope/v1.0.0``.

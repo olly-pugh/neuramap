@@ -1,0 +1,39 @@
+{
+ "contract": "IC-11",
+ "contract_version": "1.2.0",
+ "instruction_id": "SYNTHETIC-IC11-V120-PRE-COOL-0001",
+ "site_id": "SYNTHETIC-THERM03-ALPHA",
+ "availability": {
+  "kind": "thermal_flex_availability_ref",
+  "contract": "IC-11",
+  "contract_version": "1.2.0",
+  "availability_hash": "sha256:7a89f852f0dc2f5bbbbe16a3bd5bc64ba57eac7f7368fbbffa481de644f23863"
+ },
+ "issued_at": "2027-01-12T13:00:00Z",
+ "issuer_role": "neura_dispatch",
+ "issuer_id": "SYNTHETIC-b2-dispatch",
+ "on_behalf_of": {
+  "kind": "not_applicable",
+  "reason": "synthetic: the site's own cost"
+ },
+ "stream": {
+  "kind": "not_applicable",
+  "reason": "synthetic: no revenue stream"
+ },
+ "ack_deadline": "2027-01-12T13:30:00Z",
+ "turn_up": {
+  "kind": "thermal_turn_up_availability_ref",
+  "contract": "IC-11",
+  "contract_version": "1.2.0",
+  "turn_up_hash": "sha256:eaa0435298caf53bfc9d2195ecd35834690760ce3c31124046a12fd5ff9e0912"
+ },
+ "direction": "increase",
+ "increase_kw": 10,
+ "start": "2027-01-12T14:00:00Z",
+ "duration_min": 16,
+ "buys": {
+  "kind": "flex_instruction_ref",
+  "instruction_id": "SYNTHETIC-IC11-V120-REDUCTION-0001",
+  "instruction_hash": "sha256:35f9c33426f7f2c4b4fed46c9350aab83d999c87790bd7b0b78b67da6e9e6fd3"
+ }
+}

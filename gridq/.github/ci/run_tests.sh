@@ -51,6 +51,7 @@ SLOW_MODULES=(
   tests/test_no_spec_model_disclosures.py          # 161 s
   tests/test_priced_floor_arithmetic.py            # 158 s
   tests/test_windowed_levy_capacity_market.py      # 147 s
+  tests/thermal/test_thermal_turn_up_mutations.py  # 115 s (fresh-interpreter mutants, WP-THERM-12)
   tests/test_cli_run.py                            # 104 s
   tests/test_hgv_provisioning_e2e.py               # 95 s
   tests/test_before_bill_without_dispatch.py       # 62 s

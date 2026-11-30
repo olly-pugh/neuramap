@@ -1,0 +1,29 @@
+{
+ "contract": "IC-11",
+ "contract_version": "1.2.0",
+ "turn_up_id": "SYNTHETIC-THERM03-SURFACE-TURN-UP",
+ "site_id": "SYNTHETIC-THERM03-ALPHA",
+ "record_class": "synthetic_fixture",
+ "reduction": {
+  "kind": "thermal_flex_availability_ref",
+  "contract": "IC-11",
+  "contract_version": "1.2.0",
+  "availability_hash": "sha256:c31edd3382ddee5105eecfedfab4f040ee0c5d81cc44dbc935eedcff3e9618ff"
+ },
+ "issued_at": "2026-11-26T00:00:00Z",
+ "valid_from": "2026-12-01T00:00:00Z",
+ "valid_until": "2027-12-01T00:00:00Z",
+ "evidence_class": "modelled",
+ "evidence": {
+  "kind": "modelled",
+  "model": "gridq.thermal.thermal_plant_model.turn_up [stand-ins: chiller_count, chw_setpoint_c, dew_point_max_c, dew_point_min_c, drivers, hall_capacitance, hall_to_loop_ua_kw_per_k, inlet_baseline_max_c, inlet_baseline_min_c, loop_band_max_c, loop_band_min_c, loop_capacitance, min_off_min, min_part_load_ratio, min_run_min, regimes[0], regimes[1], standby_running, switch_temperature_c, unit_capacity_kwth]",
+  "model_version": "1.0.0",
+  "input_hash": "sha256:0270c93734893ffaa1b1e7b8116cb00b3f504690487532296aaa8408871f1e28",
+  "calibration_evidence": []
+ },
+ "turn_up": {
+  "kind": "no_turn_up_capability",
+  "reason_code": "no_spare_capacity",
+  "detail": "no 1 kW turn-up of 15 min is firm from any start in any offered cell: the running chillers' capacity binds"
+ }
+}

@@ -97,13 +97,13 @@ def _ic4_ref(version: str, char: str = "d") -> dict[str, Any]:
 # ------------------------------------------------------------------ 1. version and fixture
 
 
-def test_contract_version_is_1_1_0_and_reads_1_0_0() -> None:
-    assert CONTRACT_VERSION == "1.1.0"
-    assert SUPPORTED_VERSIONS == ("1.0.0", "1.1.0")
+def test_1_1_0_is_still_read_alongside_1_0_0() -> None:
+    # IC-11 1.2.0 (WP-THERM-12) is the current version; 1.1.0 stays readable.
+    assert SUPPORTED_VERSIONS[:2] == ("1.0.0", "1.1.0")
     assert SUPPORTED_VERSIONS[-1] == CONTRACT_VERSION
-    assert GIT_TAG == "contracts/ic11-thermal-flex/v1.1.0"
+    assert GIT_TAG == f"contracts/ic11-thermal-flex/v{CONTRACT_VERSION}"
     for model in (ThermalFlexAvailability, FlexInstruction, FlexAcknowledgement):
-        assert model.model_fields["contract_version"].default == "1.1.0"
+        assert model.model_fields["contract_version"].default == CONTRACT_VERSION
 
 
 def test_the_trialled_surface_validates_and_matches_its_golden_hash() -> None:

@@ -65,6 +65,13 @@ FROZEN: tuple[tuple[str, type[BaseModel], str], ...] = (
     ),
     ("ic11_flex_instruction", thermal_flex.FlexInstruction, thermal_flex.CONTRACT_VERSION),
     ("ic11_flex_acknowledgement", thermal_flex.FlexAcknowledgement, thermal_flex.CONTRACT_VERSION),
+    # IC-11 1.2.0 (WP-THERM-12): the turn-up companions exist only at 1.2.0.
+    (
+        "ic11_thermal_turn_up_availability",
+        thermal_flex.ThermalTurnUpAvailability,
+        thermal_flex.CONTRACT_VERSION,
+    ),
+    ("ic11_turn_up_instruction", thermal_flex.TurnUpInstruction, thermal_flex.CONTRACT_VERSION),
     (
         "ic3_dispatch_envelope",
         dispatch_envelope.DispatchEnvelope,
@@ -173,6 +180,17 @@ ARCHIVED: dict[str, str] = {
     ),
     "ic12_quote_record.v3.0.0.schema.json": (
         "3c52e3724290081c84f3e9a7e4be88508036797f9494f22e169f912a6e710d21"
+    ),
+    # IC-11 1.1.0 (WP-BO-06), superseded by the additive minor 1.2.0 (WP-THERM-12: demand
+    # increase). The hashes are those of the files at ``contracts/ic11-thermal-flex/v1.1.0``.
+    "ic11_thermal_flex_availability.v1.1.0.schema.json": (
+        "890f57f5034ce612ace1b9351cf916176a36f7cab76edbc3d5d91bbac4be140d"
+    ),
+    "ic11_flex_instruction.v1.1.0.schema.json": (
+        "bc1a80d78daacfd013f890b84ae3eeb84fdf96b6864f470f75b22ab02a7add37"
+    ),
+    "ic11_flex_acknowledgement.v1.1.0.schema.json": (
+        "ce76ed5908f922d6dea40ee163573407168000527916bce3680d0e57e2d0ce13"
     ),
 }
 

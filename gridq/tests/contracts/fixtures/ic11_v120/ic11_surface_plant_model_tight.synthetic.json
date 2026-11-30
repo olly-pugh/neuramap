@@ -1,0 +1,1526 @@
+{
+ "contract": "IC-11",
+ "contract_version": "1.2.0",
+ "surface_id": "SYNTHETIC-THERM03-SURFACE",
+ "site_id": "SYNTHETIC-THERM03-ALPHA",
+ "record_class": "synthetic_fixture",
+ "topology": [
+  "air_cooled_chillers",
+  "crah_crac",
+  "free_cooling"
+ ],
+ "cooling_electrical_capacity_kw": 211,
+ "issued_at": "2026-11-26T00:00:00Z",
+ "valid_from": "2026-12-01T00:00:00Z",
+ "valid_until": "2027-12-01T00:00:00Z",
+ "clock": "Europe/London",
+ "evidence_class": "modelled",
+ "evidence": {
+  "kind": "modelled",
+  "model": "gridq.thermal.thermal_plant_model [stand-ins: chiller_count, chw_setpoint_c, dew_point_max_c, dew_point_min_c, drivers, hall_capacitance, hall_to_loop_ua_kw_per_k, inlet_baseline_max_c, inlet_baseline_min_c, loop_band_max_c, loop_band_min_c, loop_capacitance, min_off_min, min_part_load_ratio, min_run_min, regimes[0], regimes[1], standby_running, switch_temperature_c, unit_capacity_kwth]",
+  "model_version": "1.0.0",
+  "input_hash": "sha256:751b4a94cde73b208b8f266d0131a451075bfeaf5799a725705929f9e6e54c09",
+  "calibration_evidence": []
+ },
+ "limits": {
+  "ashrae": {
+   "ashrae_class": "A1",
+   "envelope": "recommended",
+   "temperature": {
+    "point": "it_inlet",
+    "min_tenths_c": 180,
+    "max_tenths_c": 270
+   },
+   "humidity": {
+    "kind": "humidity_limit",
+    "min_dew_point_tenths_c": 55,
+    "max_dew_point_tenths_c": 150,
+    "max_relative_humidity_percent": 60
+   },
+   "max_rate_of_change_tenths_c_per_hour": 50,
+   "source": "ASHRAE TC 9.9 (2011). 2011 Thermal Guidelines for Data Processing Environments - Expanded Data Center Classes and Usage Guidance. Whitepaper prepared by ASHRAE Technical Committee 9.9, Mission Critical Facilities, Technology Spaces, and Electronic Equipment. Table 4 (2011 ASHRAE Thermal Guidelines, SI), page 8, and notes e and f; class A1 recommended; note f tape-drive rate (5 °C/h). Retrieved 2026-11-26 from https://telecombloger.ru/wp-content/uploads/2012/12/ASHRAE_1.pdf (sha256 ce23e471da0ee486ad961713ae3299ee253cc892a59129b603d3cadb935ab549). Caveat: the 2011 whitepaper, not the current (5th, 2021) edition, which is paid and not held; the file came from a third-party host and is ASHRAE-authored by its own text; the altitude derating of note e (1 °C per 300 m above 950 m for A1) is not applied and must be applied by the caller for a site above 950 m; the recommended row states no rate, and note f's rate is applied to it by this package"
+  },
+  "customer_sla": {
+   "kind": "customer_sla",
+   "temperature": {
+    "point": "it_inlet",
+    "min_tenths_c": 180,
+    "max_tenths_c": 260
+   },
+   "humidity": {
+    "kind": "unknown",
+    "reason": "synthetic fixture: the SLA states no humidity term"
+   },
+   "evidence": {
+    "kind": "unknown",
+    "reason": "synthetic fixture: no SLA document exists"
+   }
+  },
+  "binding": {
+   "point": "it_inlet",
+   "min_tenths_c": 180,
+   "max_tenths_c": 260
+  },
+  "binding_source": "customer_sla",
+  "chiller_min_run_min": 20,
+  "chiller_min_off_min": 15
+ },
+ "response": {
+  "kind": "response_terms",
+  "min_notice_min": 5,
+  "ramp_min": 2
+ },
+ "seasons": [
+  {
+   "season_id": "winter",
+   "months": [
+    1,
+    2,
+    3,
+    11,
+    12
+   ]
+  },
+  {
+   "season_id": "summer",
+   "months": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ]
+  }
+ ],
+ "bands": [
+  {
+   "band_id": "0000-0830",
+   "start_minute": 0,
+   "end_minute": 510
+  },
+  {
+   "band_id": "0830-1200",
+   "start_minute": 510,
+   "end_minute": 720
+  },
+  {
+   "band_id": "1200-1600",
+   "start_minute": 720,
+   "end_minute": 960
+  },
+  {
+   "band_id": "1600-1800",
+   "start_minute": 960,
+   "end_minute": 1080
+  },
+  {
+   "band_id": "1800-1900",
+   "start_minute": 1080,
+   "end_minute": 1140
+  },
+  {
+   "band_id": "1900-2400",
+   "start_minute": 1140,
+   "end_minute": 1440
+  }
+ ],
+ "cells": [
+  {
+   "season_id": "winter",
+   "band_id": "0000-0830",
+   "availability": {
+    "kind": "flex",
+    "curve": [
+     {
+      "duration_min": 18,
+      "reduction_kw": 11,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2417
+      }
+     },
+     {
+      "duration_min": 20,
+      "reduction_kw": 10,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2444
+      }
+     },
+     {
+      "duration_min": 22,
+      "reduction_kw": 9,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2417
+      }
+     },
+     {
+      "duration_min": 25,
+      "reduction_kw": 8,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2444
+      }
+     },
+     {
+      "duration_min": 28,
+      "reduction_kw": 7,
+      "rebound": {
+       "energy_kwh": 11,
+       "peak_kw": 1,
+       "recovery_min": 2404
+      }
+     },
+     {
+      "duration_min": 33,
+      "reduction_kw": 6,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2419
+      }
+     },
+     {
+      "duration_min": 40,
+      "reduction_kw": 5,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2444
+      }
+     },
+     {
+      "duration_min": 50,
+      "reduction_kw": 4,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2442
+      }
+     },
+     {
+      "duration_min": 68,
+      "reduction_kw": 3,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2485
+      }
+     },
+     {
+      "duration_min": 102,
+      "reduction_kw": 2,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2489
+      }
+     },
+     {
+      "duration_min": 206,
+      "reduction_kw": 1,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2505
+      }
+     }
+    ]
+   }
+  },
+  {
+   "season_id": "winter",
+   "band_id": "0830-1200",
+   "availability": {
+    "kind": "flex",
+    "curve": [
+     {
+      "duration_min": 17,
+      "reduction_kw": 13,
+      "rebound": {
+       "energy_kwh": 11,
+       "peak_kw": 1,
+       "recovery_min": 2320
+      }
+     },
+     {
+      "duration_min": 21,
+      "reduction_kw": 11,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2435
+      }
+     },
+     {
+      "duration_min": 23,
+      "reduction_kw": 10,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2423
+      }
+     },
+     {
+      "duration_min": 26,
+      "reduction_kw": 9,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2471
+      }
+     },
+     {
+      "duration_min": 29,
+      "reduction_kw": 8,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2447
+      }
+     },
+     {
+      "duration_min": 33,
+      "reduction_kw": 7,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2435
+      }
+     },
+     {
+      "duration_min": 39,
+      "reduction_kw": 6,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2471
+      }
+     },
+     {
+      "duration_min": 47,
+      "reduction_kw": 5,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2482
+      }
+     },
+     {
+      "duration_min": 59,
+      "reduction_kw": 4,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2493
+      }
+     },
+     {
+      "duration_min": 79,
+      "reduction_kw": 3,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2500
+      }
+     },
+     {
+      "duration_min": 119,
+      "reduction_kw": 2,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2474
+      }
+     },
+     {
+      "duration_min": 250,
+      "reduction_kw": 1,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2566
+      }
+     }
+    ]
+   }
+  },
+  {
+   "season_id": "winter",
+   "band_id": "1200-1600",
+   "availability": {
+    "kind": "flex",
+    "curve": [
+     {
+      "duration_min": 18,
+      "reduction_kw": 14,
+      "rebound": {
+       "energy_kwh": 11,
+       "peak_kw": 1,
+       "recovery_min": 2416
+      }
+     },
+     {
+      "duration_min": 20,
+      "reduction_kw": 13,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2504
+      }
+     },
+     {
+      "duration_min": 26,
+      "reduction_kw": 10,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2511
+      }
+     },
+     {
+      "duration_min": 29,
+      "reduction_kw": 9,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2526
+      }
+     },
+     {
+      "duration_min": 32,
+      "reduction_kw": 8,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2471
+      }
+     },
+     {
+      "duration_min": 37,
+      "reduction_kw": 7,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2498
+      }
+     },
+     {
+      "duration_min": 44,
+      "reduction_kw": 6,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2545
+      }
+     },
+     {
+      "duration_min": 53,
+      "reduction_kw": 5,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2550
+      }
+     },
+     {
+      "duration_min": 66,
+      "reduction_kw": 4,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2534
+      }
+     },
+     {
+      "duration_min": 89,
+      "reduction_kw": 3,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2555
+      }
+     },
+     {
+      "duration_min": 132,
+      "reduction_kw": 2,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2527
+      }
+     },
+     {
+      "duration_min": 261,
+      "reduction_kw": 1,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2508
+      }
+     }
+    ]
+   }
+  },
+  {
+   "season_id": "winter",
+   "band_id": "1600-1800",
+   "availability": {
+    "kind": "flex",
+    "curve": [
+     {
+      "duration_min": 18,
+      "reduction_kw": 14,
+      "rebound": {
+       "energy_kwh": 11,
+       "peak_kw": 1,
+       "recovery_min": 2466
+      }
+     },
+     {
+      "duration_min": 21,
+      "reduction_kw": 12,
+      "rebound": {
+       "energy_kwh": 11,
+       "peak_kw": 1,
+       "recovery_min": 2466
+      }
+     },
+     {
+      "duration_min": 25,
+      "reduction_kw": 10,
+      "rebound": {
+       "energy_kwh": 11,
+       "peak_kw": 1,
+       "recovery_min": 2444
+      }
+     },
+     {
+      "duration_min": 28,
+      "reduction_kw": 9,
+      "rebound": {
+       "energy_kwh": 11,
+       "peak_kw": 1,
+       "recovery_min": 2466
+      }
+     },
+     {
+      "duration_min": 32,
+      "reduction_kw": 8,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2505
+      }
+     },
+     {
+      "duration_min": 37,
+      "reduction_kw": 7,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2522
+      }
+     },
+     {
+      "duration_min": 43,
+      "reduction_kw": 6,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2514
+      }
+     },
+     {
+      "duration_min": 52,
+      "reduction_kw": 5,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2530
+      }
+     },
+     {
+      "duration_min": 65,
+      "reduction_kw": 4,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2528
+      }
+     },
+     {
+      "duration_min": 86,
+      "reduction_kw": 3,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2511
+      }
+     },
+     {
+      "duration_min": 128,
+      "reduction_kw": 2,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2491
+      }
+     },
+     {
+      "duration_min": 250,
+      "reduction_kw": 1,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2540
+      }
+     }
+    ]
+   }
+  },
+  {
+   "season_id": "winter",
+   "band_id": "1800-1900",
+   "availability": {
+    "kind": "flex",
+    "curve": [
+     {
+      "duration_min": 17,
+      "reduction_kw": 14,
+      "rebound": {
+       "energy_kwh": 11,
+       "peak_kw": 1,
+       "recovery_min": 2383
+      }
+     },
+     {
+      "duration_min": 19,
+      "reduction_kw": 13,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2455
+      }
+     },
+     {
+      "duration_min": 25,
+      "reduction_kw": 10,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2462
+      }
+     },
+     {
+      "duration_min": 28,
+      "reduction_kw": 9,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2475
+      }
+     },
+     {
+      "duration_min": 31,
+      "reduction_kw": 8,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2451
+      }
+     },
+     {
+      "duration_min": 36,
+      "reduction_kw": 7,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2479
+      }
+     },
+     {
+      "duration_min": 42,
+      "reduction_kw": 6,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2482
+      }
+     },
+     {
+      "duration_min": 50,
+      "reduction_kw": 5,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2462
+      }
+     },
+     {
+      "duration_min": 63,
+      "reduction_kw": 4,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2489
+      }
+     },
+     {
+      "duration_min": 84,
+      "reduction_kw": 3,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2503
+      }
+     },
+     {
+      "duration_min": 124,
+      "reduction_kw": 2,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2527
+      }
+     },
+     {
+      "duration_min": 242,
+      "reduction_kw": 1,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2534
+      }
+     }
+    ]
+   }
+  },
+  {
+   "season_id": "winter",
+   "band_id": "1900-2400",
+   "availability": {
+    "kind": "flex",
+    "curve": [
+     {
+      "duration_min": 18,
+      "reduction_kw": 12,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2494
+      }
+     },
+     {
+      "duration_min": 19,
+      "reduction_kw": 11,
+      "rebound": {
+       "energy_kwh": 11,
+       "peak_kw": 1,
+       "recovery_min": 2404
+      }
+     },
+     {
+      "duration_min": 21,
+      "reduction_kw": 10,
+      "rebound": {
+       "energy_kwh": 11,
+       "peak_kw": 1,
+       "recovery_min": 2417
+      }
+     },
+     {
+      "duration_min": 24,
+      "reduction_kw": 9,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2494
+      }
+     },
+     {
+      "duration_min": 27,
+      "reduction_kw": 8,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2494
+      }
+     },
+     {
+      "duration_min": 31,
+      "reduction_kw": 7,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2509
+      }
+     },
+     {
+      "duration_min": 36,
+      "reduction_kw": 6,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2506
+      }
+     },
+     {
+      "duration_min": 43,
+      "reduction_kw": 5,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2503
+      }
+     },
+     {
+      "duration_min": 54,
+      "reduction_kw": 4,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2526
+      }
+     },
+     {
+      "duration_min": 71,
+      "reduction_kw": 3,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2510
+      }
+     },
+     {
+      "duration_min": 106,
+      "reduction_kw": 2,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2533
+      }
+     },
+     {
+      "duration_min": 209,
+      "reduction_kw": 1,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2499
+      }
+     }
+    ]
+   }
+  },
+  {
+   "season_id": "summer",
+   "band_id": "0000-0830",
+   "availability": {
+    "kind": "flex",
+    "curve": [
+     {
+      "duration_min": 18,
+      "reduction_kw": 13,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2654
+      }
+     },
+     {
+      "duration_min": 22,
+      "reduction_kw": 11,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2746
+      }
+     },
+     {
+      "duration_min": 24,
+      "reduction_kw": 10,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2723
+      }
+     },
+     {
+      "duration_min": 27,
+      "reduction_kw": 9,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2757
+      }
+     },
+     {
+      "duration_min": 30,
+      "reduction_kw": 8,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2723
+      }
+     },
+     {
+      "duration_min": 34,
+      "reduction_kw": 7,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2700
+      }
+     },
+     {
+      "duration_min": 40,
+      "reduction_kw": 6,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2723
+      }
+     },
+     {
+      "duration_min": 48,
+      "reduction_kw": 5,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2722
+      }
+     },
+     {
+      "duration_min": 61,
+      "reduction_kw": 4,
+      "rebound": {
+       "energy_kwh": 14,
+       "peak_kw": 1,
+       "recovery_min": 2766
+      }
+     },
+     {
+      "duration_min": 81,
+      "reduction_kw": 3,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2750
+      }
+     },
+     {
+      "duration_min": 122,
+      "reduction_kw": 2,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2748
+      }
+     },
+     {
+      "duration_min": 236,
+      "reduction_kw": 1,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2634
+      }
+     }
+    ]
+   }
+  },
+  {
+   "season_id": "summer",
+   "band_id": "0830-1200",
+   "availability": {
+    "kind": "flex",
+    "curve": [
+     {
+      "duration_min": 18,
+      "reduction_kw": 15,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2714
+      }
+     },
+     {
+      "duration_min": 21,
+      "reduction_kw": 13,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2745
+      }
+     },
+     {
+      "duration_min": 27,
+      "reduction_kw": 10,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2714
+      }
+     },
+     {
+      "duration_min": 30,
+      "reduction_kw": 9,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2714
+      }
+     },
+     {
+      "duration_min": 34,
+      "reduction_kw": 8,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2735
+      }
+     },
+     {
+      "duration_min": 39,
+      "reduction_kw": 7,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2745
+      }
+     },
+     {
+      "duration_min": 45,
+      "reduction_kw": 6,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2713
+      }
+     },
+     {
+      "duration_min": 55,
+      "reduction_kw": 5,
+      "rebound": {
+       "energy_kwh": 14,
+       "peak_kw": 1,
+       "recovery_min": 2764
+      }
+     },
+     {
+      "duration_min": 69,
+      "reduction_kw": 4,
+      "rebound": {
+       "energy_kwh": 14,
+       "peak_kw": 1,
+       "recovery_min": 2773
+      }
+     },
+     {
+      "duration_min": 92,
+      "reduction_kw": 3,
+      "rebound": {
+       "energy_kwh": 14,
+       "peak_kw": 1,
+       "recovery_min": 2771
+      }
+     },
+     {
+      "duration_min": 138,
+      "reduction_kw": 2,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2727
+      }
+     },
+     {
+      "duration_min": 326,
+      "reduction_kw": 1,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2550
+      }
+     }
+    ]
+   }
+  },
+  {
+   "season_id": "summer",
+   "band_id": "1200-1600",
+   "availability": {
+    "kind": "flex",
+    "curve": [
+     {
+      "duration_min": 18,
+      "reduction_kw": 34,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2718
+      }
+     },
+     {
+      "duration_min": 21,
+      "reduction_kw": 29,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2704
+      }
+     },
+     {
+      "duration_min": 28,
+      "reduction_kw": 22,
+      "rebound": {
+       "energy_kwh": 14,
+       "peak_kw": 1,
+       "recovery_min": 2736
+      }
+     },
+     {
+      "duration_min": 36,
+      "reduction_kw": 17,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2715
+      }
+     },
+     {
+      "duration_min": 47,
+      "reduction_kw": 13,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2707
+      }
+     },
+     {
+      "duration_min": 69,
+      "reduction_kw": 9,
+      "rebound": {
+       "energy_kwh": 14,
+       "peak_kw": 1,
+       "recovery_min": 2747
+      }
+     },
+     {
+      "duration_min": 89,
+      "reduction_kw": 7,
+      "rebound": {
+       "energy_kwh": 14,
+       "peak_kw": 1,
+       "recovery_min": 2751
+      }
+     },
+     {
+      "duration_min": 125,
+      "reduction_kw": 5,
+      "rebound": {
+       "energy_kwh": 14,
+       "peak_kw": 1,
+       "recovery_min": 2753
+      }
+     },
+     {
+      "duration_min": 154,
+      "reduction_kw": 4,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2708
+      }
+     },
+     {
+      "duration_min": 203,
+      "reduction_kw": 3,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2676
+      }
+     },
+     {
+      "duration_min": 253,
+      "reduction_kw": 2,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2622
+      }
+     },
+     {
+      "duration_min": 379,
+      "reduction_kw": 1,
+      "rebound": {
+       "energy_kwh": 12,
+       "peak_kw": 1,
+       "recovery_min": 2500
+      }
+     }
+    ]
+   }
+  },
+  {
+   "season_id": "summer",
+   "band_id": "1600-1800",
+   "availability": {
+    "kind": "flex",
+    "curve": [
+     {
+      "duration_min": 17,
+      "reduction_kw": 35,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2612
+      }
+     },
+     {
+      "duration_min": 23,
+      "reduction_kw": 27,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2728
+      }
+     },
+     {
+      "duration_min": 31,
+      "reduction_kw": 20,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2723
+      }
+     },
+     {
+      "duration_min": 39,
+      "reduction_kw": 16,
+      "rebound": {
+       "energy_kwh": 14,
+       "peak_kw": 1,
+       "recovery_min": 2741
+      }
+     },
+     {
+      "duration_min": 52,
+      "reduction_kw": 12,
+      "rebound": {
+       "energy_kwh": 14,
+       "peak_kw": 1,
+       "recovery_min": 2740
+      }
+     },
+     {
+      "duration_min": 62,
+      "reduction_kw": 10,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2722
+      }
+     },
+     {
+      "duration_min": 78,
+      "reduction_kw": 8,
+      "rebound": {
+       "energy_kwh": 14,
+       "peak_kw": 1,
+       "recovery_min": 2747
+      }
+     },
+     {
+      "duration_min": 89,
+      "reduction_kw": 7,
+      "rebound": {
+       "energy_kwh": 14,
+       "peak_kw": 1,
+       "recovery_min": 2747
+      }
+     },
+     {
+      "duration_min": 107,
+      "reduction_kw": 5,
+      "rebound": {
+       "energy_kwh": 14,
+       "peak_kw": 1,
+       "recovery_min": 2744
+      }
+     },
+     {
+      "duration_min": 146,
+      "reduction_kw": 3,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2716
+      }
+     },
+     {
+      "duration_min": 192,
+      "reduction_kw": 2,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2673
+      }
+     },
+     {
+      "duration_min": 318,
+      "reduction_kw": 1,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2558
+      }
+     }
+    ]
+   }
+  },
+  {
+   "season_id": "summer",
+   "band_id": "1800-1900",
+   "availability": {
+    "kind": "flex",
+    "curve": [
+     {
+      "duration_min": 17,
+      "reduction_kw": 34,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2577
+      }
+     },
+     {
+      "duration_min": 21,
+      "reduction_kw": 29,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2715
+      }
+     },
+     {
+      "duration_min": 25,
+      "reduction_kw": 24,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2677
+      }
+     },
+     {
+      "duration_min": 30,
+      "reduction_kw": 20,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2677
+      }
+     },
+     {
+      "duration_min": 34,
+      "reduction_kw": 16,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2712
+      }
+     },
+     {
+      "duration_min": 42,
+      "reduction_kw": 11,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2653
+      }
+     },
+     {
+      "duration_min": 58,
+      "reduction_kw": 7,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2688
+      }
+     },
+     {
+      "duration_min": 76,
+      "reduction_kw": 5,
+      "rebound": {
+       "energy_kwh": 14,
+       "peak_kw": 1,
+       "recovery_min": 2750
+      }
+     },
+     {
+      "duration_min": 90,
+      "reduction_kw": 4,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2718
+      }
+     },
+     {
+      "duration_min": 115,
+      "reduction_kw": 3,
+      "rebound": {
+       "energy_kwh": 14,
+       "peak_kw": 1,
+       "recovery_min": 2744
+      }
+     },
+     {
+      "duration_min": 162,
+      "reduction_kw": 2,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2713
+      }
+     },
+     {
+      "duration_min": 287,
+      "reduction_kw": 1,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2591
+      }
+     }
+    ]
+   }
+  },
+  {
+   "season_id": "summer",
+   "band_id": "1900-2400",
+   "availability": {
+    "kind": "flex",
+    "curve": [
+     {
+      "duration_min": 17,
+      "reduction_kw": 15,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2625
+      }
+     },
+     {
+      "duration_min": 20,
+      "reduction_kw": 13,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2677
+      }
+     },
+     {
+      "duration_min": 24,
+      "reduction_kw": 11,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2719
+      }
+     },
+     {
+      "duration_min": 29,
+      "reduction_kw": 9,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2688
+      }
+     },
+     {
+      "duration_min": 33,
+      "reduction_kw": 8,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2719
+      }
+     },
+     {
+      "duration_min": 38,
+      "reduction_kw": 7,
+      "rebound": {
+       "energy_kwh": 14,
+       "peak_kw": 1,
+       "recovery_min": 2740
+      }
+     },
+     {
+      "duration_min": 44,
+      "reduction_kw": 6,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2719
+      }
+     },
+     {
+      "duration_min": 53,
+      "reduction_kw": 5,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2729
+      }
+     },
+     {
+      "duration_min": 66,
+      "reduction_kw": 4,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2717
+      }
+     },
+     {
+      "duration_min": 89,
+      "reduction_kw": 3,
+      "rebound": {
+       "energy_kwh": 14,
+       "peak_kw": 1,
+       "recovery_min": 2744
+      }
+     },
+     {
+      "duration_min": 131,
+      "reduction_kw": 2,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2732
+      }
+     },
+     {
+      "duration_min": 245,
+      "reduction_kw": 1,
+      "rebound": {
+       "energy_kwh": 13,
+       "peak_kw": 1,
+       "recovery_min": 2623
+      }
+     }
+    ]
+   }
+  }
+ ]
+}
