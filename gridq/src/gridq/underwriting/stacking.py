@@ -372,7 +372,8 @@ def allocate(
         return stream in present
 
     # DFS: barred all year when the basis does not admit it, or when a present sale above it is
-    # exclusive with it on the unit (structural: presence, never a candidate-dependent claim).
+    # exclusive with it on the unit (structural: presence, never a candidate-dependent claim). A
+    # declared award counts as present: its windows are a contract.
     dfs_barred_reason: str | None = None
     if MarketStream.DFS not in present:
         dfs_barred_reason = (
@@ -381,7 +382,7 @@ def allocate(
         )
     else:
         for higher in PRIORITY[: PRIORITY.index(MarketStream.DFS)]:
-            if higher in present and higher is not MarketStream.LOCAL_FLEX_PICLO:
+            if higher in present:
                 if pair_rule(MarketStream.DFS, higher).relation is Relation.EXCLUSIVE:
                     dfs_barred_reason = (
                         f"{higher.value} holds this unit and the rules make the two exclusive "
@@ -389,6 +390,16 @@ def allocate(
                     )
                     break
     dfs_live = dfs_barred_reason is None
+    # An admitted DFS that may only take turns with local flexibility (D-NEW-SIZE03-8: NESO's DFS
+    # Stacking List enables DFS x DSO co-delivery and splitting in the same direction only, and an
+    # award's direction is unknown) is barred inside the award windows and live everywhere else.
+    dfs_lf_cells: list[_Cell] = []
+    if dfs_live and awards:
+        if pair_rule(MarketStream.DFS, MarketStream.LOCAL_FLEX_PICLO).relation is Relation.JUMP:
+            dfs_lf_cells = [c for sig, cells in groups.items() if sig for c in cells]
+
+    def dfs_live_in(sig: tuple[str, ...]) -> bool:
+        return dfs_live and not (sig and dfs_lf_cells)
 
     streams: dict[MarketStream, StreamAllocation] = {}
     held_in: dict[str, dict[MarketStream, float]] = defaultdict(dict)
@@ -405,7 +416,7 @@ def allocate(
             blocker = None
             room = envelope
             for higher in PRIORITY[: PRIORITY.index(stream)]:
-                if higher is MarketStream.DFS and not dfs_live:
+                if higher is MarketStream.DFS and not dfs_live_in(sig):
                     continue
                 if not live(higher, sig):
                     continue
@@ -466,11 +477,18 @@ def allocate(
     if not dfs_live:
         bars[MarketStream.DFS] = all_year
         notes.append(f"DFS SALE BARRED all year: {dfs_barred_reason}.")
+    elif dfs_lf_cells:
+        bars[MarketStream.DFS] = tuple(compress(dfs_lf_cells))
+        lf_rule = pair_rule(MarketStream.DFS, MarketStream.LOCAL_FLEX_PICLO)
+        notes.append(
+            "DFS SALE BARRED inside the local-flex award windows: the rules let the two only "
+            f"{lf_rule.relation.value} ({', '.join(lf_rule.source_ids)})."
+        )
     wm_cells: list[_Cell] = []
     wm = MarketStream.WHOLESALE_P415
     for sig, cells in groups.items():
         for higher in PRIORITY[: PRIORITY.index(wm)]:
-            if higher is MarketStream.DFS and not dfs_live:
+            if higher is MarketStream.DFS and not dfs_live_in(sig):
                 continue
             if higher in HELD_STREAMS or not live(higher, sig):
                 continue  # held sales split with wholesale: the reserve rows carry them

@@ -4,6 +4,33 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
 
 ---
 
+### D-NEW-SIZE03-8 — A System Operator's own stacking list governs the cells it states, tighter as well as looser
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (delegation DEL-2026-11-25-1,
+  WP-SIZE-03). Executed for Olly. It is not the owner's own words. The number is a branch placeholder,
+  renumbered at merge.
+- **Decision.** An overlay (`stacking_table.OVERLAYS`) is the System Operator's own publication for its own
+  product, and it REPLACES the FMR-RSR cell for the pair and mode it states, looser or tighter; the FMR cell
+  stays on the rule beside it. NESO's DFS Stacking List v.2 Table 1 differs from the FMR in two places that
+  touch GridQ sales: DFS × CM co-delivery (FMR blank, NESO Y-SD; already an overlay) and DFS × DSO services
+  co-delivery (FMR Table 5 Y, NESO Y-SD; new overlay). A local-flex award's direction is unknown, so DFS × LF
+  resolves to jump, with a direction data ask; the allocator bars an admitted DFS inside the award windows and
+  leaves it live elsewhere (all year still, when BM or DC/DM/DR holds the unit, as they are exclusive with DFS).
+  `stacking_rules_table` stays 1.0.0 (never released off this branch); its hash is re-pinned.
+- **Reason.** The WIP applied the NESO list only where it loosened a cell, which is cherry-picking: the same
+  source cited as authoritative for DFS × CM says Y-SD for the DSO services, and D95's `dfs_x_dno_flex` rule
+  already reads it that way. The FMR is a minimum every SO must enable (section 2.2) and SOs must report
+  variations (section 3.2); the SO's own list states what it operates today. Re-verified on 2026-11-30: the
+  FMR-RSR page and all five PDFs return byte-identical to the SHA-256 recorded in `RETRIEVALS`, and an
+  independent re-parse of Tables 3 to 5 agrees with the transcription cell by cell for the 14 sub-markets.
+- **Alternatives considered.** Overlays loosen only (rejected: inconsistent use of one source); the FMR alone
+  (rejected: ignores the DFS SO's own published restriction and contradicts D95).
+- **Consequences.** v1 never admits DFS, so no v1 number moves. `test_the_dfs_overlays_are_cited_and_state_neso_s_own_cell`,
+  `test_an_admitted_dfs_takes_turns_with_a_local_flex_award`, `test_the_table_agrees_with_every_d95_gate_rule`
+  (now checks D95's `permitted_same_direction` pairs carry Y-SD co-delivery, co-deliver when both directions are
+  known and jump with a data ask when one is not).
+
 ### D-NEW-SIZE03-7 — An independent oracle audits the schedule: "no MW sold twice" is checked, not assumed
 
 - **Date:** 2026-11-27
@@ -23,7 +50,11 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
   over random schedules (no solver in the loop).
 - **Consequences.** `tests/test_stacking_exclusivity.py::test_acceptance_no_mw_is_sold_twice_in_any_period`
   audits a real MILP; `test_the_oracle_catches_the_double_sale_the_default_dispatch_makes` proves the audit
-  fails the plain registry's dispatch on the same site.
+  fails the plain registry's dispatch on the same site. Mutation tests (added 2026-11-30) break one link at a
+  time and re-solve: the compiler dropping every hold row, dropping the down row, the solver ignoring sale bars
+  (`test_a_broken_constraint_is_caught_by_the_audit`), the allocator ranking BM above the award
+  (`test_an_allocator_that_ignores_the_award_is_caught`), and single-half-hour edits to the compliant schedule
+  (`test_the_audit_sees_a_single_half_hour_double_sale`); each is reported by the audit.
 
 ### D-NEW-SIZE03-6 — The post-pass prices each held sale on the MW the dispatch held; D100 is retired
 
@@ -52,7 +83,7 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
   `test_a_priced_sale_the_allocation_claims_nothing_for_fails_closed`. The test stub now resolves the gated
   seam at its selected power, as every production solver does.
 
-### D-NEW-SIZE03-5 — Enforcement is in the solver: stacking holds, a down reserve row and sale bars (library 1.1.0)
+### D-NEW-SIZE03-5 — Enforcement is in the solver: stacking holds, a down reserve row and sale bars (library 1.2.0)
 
 - **Date:** 2026-11-27
 - **Author:** Fable 5.2, under the owner's delegation of design decisions (delegation DEL-2026-11-25-1,
@@ -65,7 +96,8 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
   candidate) with ids that depend on the site only (`stacking_hold_<stream>_<dir>_<base|lf_sha8>`), so the
   per-candidate re-resolution always finds the slot. A barred sale emits a `sale_bar` (DFS all year;
   wholesale export in the windows of a sale it may only jump with). Every evidence-gated stream carries the
-  whole set; the seam keeps the first copy. Constraint library 1.1.0 adds `commitment_stacking_hold` (holds
+  whole set; the seam keeps the first copy. Constraint library 1.2.0 (a minor on WP-SIZE-11's 1.1.0, which
+  stays as released; the branch's own pre-merge "1.1.0" was never merged and is retired) adds `commitment_stacking_hold` (holds
   summed into the up reserve row and a new `availability_reserve_aggregate_down` row; holds are subordinate
   to contracts and the site's own obligation and a cut is warned with `HOLD_CUT_PREFIX`) and
   `commitment_sale_bar` (`sale_bar_mask`, read by `milp_solver` to zero the DFS price and fix export at zero).
@@ -77,7 +109,7 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
   so it is handed to WP-SIZE-06/09 with the energy-sustainability rows). Demoting at valuation only (D100).
 - **Consequences.** Stated limitations, on every allocation: held MW's stored-energy sustainability
   (WP-SIZE-06), import-headroom deliverability of a downward hold (WP-SIZE-09), and a local-flex award's
-  direction (held upward, as compiled; a data ask). `_releases.RELEASES["1.1.0"]` records the hash.
+  direction (held upward, as compiled; a data ask). `_releases.RELEASES["1.2.0"]` records the hash.
 
 ### D-NEW-SIZE03-4 — Which sales are present: contracts by declaration, market sales by admission
 
@@ -106,12 +138,12 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
   WP-SIZE-03). Executed for Olly. It is not the owner's own words. The number is a branch placeholder,
   renumbered at merge.
 - **Decision.** For each pair, the effective status per mode is the most restrictive cell over both table
-  orientations and every mapped sub-market, loosened only by a cited overlay. The relation is co-delivery if
+  orientations and every mapped sub-market, replaced only by a cited overlay (D-NEW-SIZE03-8). The relation is co-delivery if
   co-delivery is enabled, else split if splitting is, else jump if jumping is, else exclusive. `Y-SD` enables a
   form only when both directions are known and equal. Blank, `N` and `N/A` do not enable it (as D95), and a blank
   cell that decided a pair carries a data ask. Priority when MW is contested is CM > local flex > DC/DM/DR > BM >
-  DFS > wholesale (breach cost; never a price). Resulting relations: CM co-delivers with all; LF × DFS
-  co-deliver; LF × BM, LF × DC, LF × WM and DFS × WM jump; DC × BM, DC × WM and BM × WM split; BM × DFS and
+  DFS > wholesale (breach cost; never a price). Resulting relations: CM co-delivers with all; LF × BM,
+  LF × DC, LF × WM, LF × DFS (D-NEW-SIZE03-8) and DFS × WM jump; DC × BM, DC × WM and BM × WM split; BM × DFS and
   DC × DFS are exclusive.
 - **Reason.** The FMR is a minimum System Operators must enable; GridQ may not assume a discretionary
   permission no one has granted.
@@ -146,7 +178,8 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
 - **Decision.** New module `gridq.underwriting.stacking_table`: Tables 3 to 5 of the Market Facilitator's
   Flexibility Market Rule FMR-RSR "Revenue Stacking Requirements" v3.0 (released 12/05/2026, effective
   11/06/2026; sections 1 to 4 legally binding), transcribed cell by cell for the 14 sub-markets GridQ's sales map
-  to, plus one overlay: DFS × CM co-delivery Y-SD from NESO's DFS Stacking List v.2 and DFS rule 4.7.8(a). Each
+  to, plus the overlays of NESO's DFS Stacking List v.2 (DFS × CM co-delivery Y-SD, with DFS rule 4.7.8(a);
+  DFS × DSO services co-delivery Y-SD, D-NEW-SIZE03-8). Each
   cited passage is a `SourceQuote` (retrieved 2026-11-27); every source document's retrieval is recorded with its
   SHA-256 (`RETRIEVALS`). The whole table is hashed (`STACKING_TABLE_HASH`) and stated on the basis.
   `gridq.underwriting.rules` is not edited, so `RULE_TABLE_HASH` is unchanged.

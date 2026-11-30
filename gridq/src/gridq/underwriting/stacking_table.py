@@ -4,8 +4,10 @@ What may share an asset with what, and how, for every pair of the GB sales GridQ
 is a transcription of the Market Facilitator's Flexibility Market Rule **FMR-RSR "Revenue Stacking
 Requirements" v3.0** (Elexon, published 12/05/2026, effective 11/06/2026), sections 2.1 and 2.2,
 which is the legally binding minimum every System Operator must enable. It covers NESO's markets
-and the DSO flexibility products in one place. NESO's own DFS publications are overlaid where they
-permit more than the FMR minimum and say so for a pair the FMR leaves blank (D-NEW-SIZE03-1).
+and the DSO flexibility products in one place. NESO's DFS Stacking List v.2, the DFS System
+Operator's own statement of what it operates, is overlaid on the DFS pairs where it states a cell
+the FMR does not match: it loosens DFS x CM (blank in the FMR) and tightens DFS x DSO co-delivery
+(Y in the FMR, same direction only in NESO's list) (D-NEW-SIZE03-1, D-NEW-SIZE03-8).
 
 Three ways two sales can share one asset (FMR-RSR section 2.1, quoted in `SOURCES`):
 
@@ -39,6 +41,7 @@ from gridq.underwriting.sources import SOURCES
 
 __all__ = [
     "DIRECTIONS",
+    "OVERLAYS",
     "PRIORITY",
     "RETRIEVALS",
     "STACKING_TABLE_HASH",
@@ -47,6 +50,7 @@ __all__ = [
     "UNKNOWN_ASKS",
     "Cell",
     "Mode",
+    "Overlay",
     "PairRule",
     "Relation",
     "Retrieval",
@@ -271,7 +275,13 @@ _RANK: Final[dict[Status, int]] = {
 
 @dataclass(frozen=True)
 class Overlay:
-    """A System Operator publication that permits more than the FMR minimum for one pair."""
+    """A System Operator's own publication for one pair and mode, which replaces the FMR cell.
+
+    The FMR is the minimum every System Operator must enable (section 2.2) and SOs must report
+    variations (section 3.2). Where the SO that runs a product publishes its own stacking list, that
+    list states what the SO operates, so it governs the cell it states, looser or tighter
+    (D-NEW-SIZE03-8). The FMR cell stays on the rule (``PairRule.cells``) beside the overlay.
+    """
 
     a: MarketStream
     b: MarketStream
@@ -281,8 +291,10 @@ class Overlay:
     statement: str
 
 
-#: NESO's DFS publications for the pair the FMR leaves blank. The FMR is a minimum; a System
-#: Operator may enable more, and NESO's DFS Stacking List v.2 does for DFS on a CMU.
+#: NESO's DFS Stacking List v.2 where it differs from the FMR cell: DFS on a CMU (FMR blank, NESO
+#: Y-SD) and DFS with the DSO services (FMR Y, NESO Y-SD). Every other cell NESO's Table 1 states
+#: (jumping and splitting with CM and the DSO services, LCM) agrees with the FMR or is not a GridQ
+#: sale, so needs no overlay.
 OVERLAYS: Final[tuple[Overlay, ...]] = (
     Overlay(
         MarketStream.DFS,
@@ -293,6 +305,17 @@ OVERLAYS: Final[tuple[Overlay, ...]] = (
         "FMR-RSR Table 5 leaves DFS x CM blank; NESO's DFS Stacking List v.2 enables co-delivery "
         "in the same direction (CM: Co-delivery Y-SD) and DFS rule 4.7.8(a) lets a DFS Unit be a "
         "CMU under a Capacity Agreement.",
+    ),
+    Overlay(
+        MarketStream.DFS,
+        MarketStream.LOCAL_FLEX_PICLO,
+        Mode.CO_DELIVERY,
+        Status.Y_SD,
+        ("neso_dfs_stacking_list_v2",),
+        "FMR-RSR Table 5 enables DFS x DSO-service co-delivery (Y); NESO's DFS Stacking List v.2, "
+        "the DFS System Operator's own list, enables it only in the same direction (DSO services: "
+        "Co-delivery Y-SD), as D95's dfs_x_dno_flex rule already reads it. The narrower statement "
+        "governs; a local-flex award's direction is unknown, so co-delivery is not held.",
     ),
 )
 
@@ -370,8 +393,7 @@ def pair_rule(a: MarketStream, b: MarketStream) -> PairRule:
         status[mode] = min((c.status for c in found), key=lambda st: _RANK[st])
     overlays = tuple(o for o in OVERLAYS if {o.a, o.b} == {a, b})
     for o in overlays:
-        if _RANK[o.status] > _RANK[status[o.mode]]:
-            status[o.mode] = o.status
+        status[o.mode] = o.status  # the SO's own statement governs (D-NEW-SIZE03-8)
     if _permits(status[Mode.CO_DELIVERY], a, b):
         relation = Relation.CO_DELIVER
     elif _permits(status[Mode.SPLITTING], a, b):
@@ -388,11 +410,17 @@ def pair_rule(a: MarketStream, b: MarketStream) -> PairRule:
         for m in Mode
         if status[m] is Status.BLANK and _LOOSENESS[_MODE_RELATION[m]] > _LOOSENESS[relation]
     ]
-    if status[Mode.SPLITTING] is Status.Y_SD and relation is not Relation.CO_DELIVER:
-        if not _permits(Status.Y_SD, a, b):
+    # A same-direction-only cell that would have loosened the pair, but a direction is unknown.
+    for m in Mode:
+        if (
+            status[m] is Status.Y_SD
+            and _LOOSENESS[_MODE_RELATION[m]] > _LOOSENESS[relation]
+            and not _permits(Status.Y_SD, a, b)
+        ):
             asks.append(
-                f"DATA ASK: {a.value} / {b.value} may split only in the same direction (Y-SD) and "
-                "the direction of at least one is not known to GridQ; held as not splittable."
+                f"DATA ASK: {a.value} / {b.value} may {m.value.replace('_', '-')} only in the same "
+                "direction (Y-SD) and the direction of at least one is not known to GridQ; held as "
+                f"not permitting {m.value.replace('_', '-')}."
             )
     return PairRule(
         a=a,
@@ -517,6 +545,7 @@ def stacking_table_document() -> dict[str, Any]:
         "directions": {s.value: (None if d is None else sorted(d)) for s, d in DIRECTIONS.items()},
         "priority": [s.value for s in PRIORITY],
         "silence_is_not_permission": True,
+        "overlays_replace_the_fmr_cell": True,
         "sources": [
             {**asdict(SOURCES[sid]), "retrieved_on": SOURCES[sid].retrieved_on.isoformat()}
             for sid in sorted(used)

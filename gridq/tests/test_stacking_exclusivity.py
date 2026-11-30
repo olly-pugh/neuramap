@@ -14,6 +14,7 @@ import re
 from collections.abc import Iterator
 from datetime import time
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -62,7 +63,7 @@ ENERGY_KWH = 400.0
 #: The installed tables' content hashes. A change to a rule is a NEW table version: bump
 #: `STACKING_TABLE_VERSION`, re-pin here and record the decision. RULE_TABLE_HASH is WP-UW-01's and
 #: WP-SIZE-03 must not move it.
-STACKING_TABLE_HASH_PIN = "sha256:895aeff1874f2f0f0a6961b64cbde60f81e8aaa7aa59b1f1c7b92700238854ee"
+STACKING_TABLE_HASH_PIN = "sha256:40ad61366ce17723e936f5dfe673960b45083abc0cd164fcfd332214c44b8435"
 RULE_TABLE_HASH_PIN = "sha256:f81c34212efc39cc616985502179289675c77283982fdb73ab41b826fb73fa2f"
 
 
@@ -173,7 +174,9 @@ EXPECTED: dict[frozenset[MarketStream], t.Relation] = {
     frozenset({CM, WM}): R.CO_DELIVER,
     frozenset({LF, DC}): R.JUMP,
     frozenset({LF, BM}): R.JUMP,
-    frozenset({LF, DFS}): R.CO_DELIVER,
+    # FMR Y, but NESO's DFS Stacking List v.2 says same direction only and an award's direction
+    # is unknown, so the two may only take turns (D-NEW-SIZE03-8).
+    frozenset({LF, DFS}): R.JUMP,
     frozenset({LF, WM}): R.JUMP,
     frozenset({DC, BM}): R.SPLIT,
     frozenset({DC, DFS}): R.EXCLUSIVE,
@@ -191,14 +194,29 @@ def test_every_pair_resolves_to_its_decided_relation_in_both_orders() -> None:
         assert t.pair_rule(b, a).relation is relation, (b, a)
 
 
-def test_the_dfs_overlay_is_cited_and_only_loosens_a_blank() -> None:
-    rule = t.pair_rule(DFS, CM)
-    assert rule.overlays and "neso_dfs_stacking_list_v2" in rule.source_ids
-    fmr_only = min(
-        (c.status for c in rule.cells if c.mode is t.Mode.CO_DELIVERY),
-        key=lambda s: t._RANK[s],
-    )
-    assert fmr_only is t.Status.BLANK and rule.of(t.Mode.CO_DELIVERY) is t.Status.Y_SD
+def _fmr_only(rule: t.PairRule, mode: t.Mode) -> t.Status:
+    return min((c.status for c in rule.cells if c.mode is mode), key=lambda s: t._RANK[s])
+
+
+def test_the_dfs_overlays_are_cited_and_state_neso_s_own_cell() -> None:
+    """NESO's DFS Stacking List governs the DFS cells it states, looser or tighter.
+
+    D-NEW-SIZE03-8."""
+    cm = t.pair_rule(DFS, CM)
+    assert cm.overlays and "neso_dfs_stacking_list_v2" in cm.source_ids
+    assert _fmr_only(cm, t.Mode.CO_DELIVERY) is t.Status.BLANK  # loosened from a blank
+    assert cm.of(t.Mode.CO_DELIVERY) is t.Status.Y_SD
+    lf = t.pair_rule(DFS, LF)
+    assert lf.overlays and "neso_dfs_stacking_list_v2" in lf.source_ids
+    assert _fmr_only(lf, t.Mode.CO_DELIVERY) is t.Status.Y  # tightened from the FMR's Y
+    assert lf.of(t.Mode.CO_DELIVERY) is t.Status.Y_SD
+    assert any("co-delivery only in the same direction" in a for a in lf.data_asks)
+    # The overlay is quoted in the source it cites: the DFS list's DSO and CM rows say Y-SD.
+    assert "Co-delivery Y-SD" in SOURCES["neso_dfs_stacking_list_v2"].quote
+    # Every overlay names a pair and mode the FMR transcription also states, so it is a
+    # replacement on the record, never a cell invented where the FMR has none.
+    for o in t.OVERLAYS:
+        assert t.pair_rule(o.a, o.b).cells and o.status is not t.Status.BLANK
 
 
 def test_a_blank_cell_that_decides_a_pair_carries_a_data_ask() -> None:
@@ -216,7 +234,15 @@ def test_the_table_agrees_with_every_d95_gate_rule() -> None:
             # FMR-RSR v3.0 answers D95's open ask: DFS and DC/DM/DR may neither jump nor split.
             assert relation is R.EXCLUSIVE, rule.rule_id
         elif rule.status == "permitted_same_direction":
-            assert relation is R.CO_DELIVER, rule.rule_id
+            table = t.pair_rule(rule.subject, rule.partner)
+            assert table.of(t.Mode.CO_DELIVERY) is t.Status.Y_SD, rule.rule_id
+            known = (
+                t.DIRECTIONS[rule.subject] is not None and t.DIRECTIONS[rule.partner] is not None
+            )
+            # Same direction known: co-deliver. A direction unknown: no looser than jumping,
+            # with the direction asked for (never assumed).
+            assert relation is (R.CO_DELIVER if known else R.JUMP), rule.rule_id
+            assert known or table.data_asks, rule.rule_id
         else:
             assert relation in (R.CO_DELIVER, R.SPLIT), rule.rule_id
 
@@ -317,6 +343,24 @@ def test_an_admitted_dfs_is_barred_by_an_exclusive_held_sale(tmp_path: Path) -> 
     assert alone.bars[WM][0].months is None and alone.bars[WM][0].days_of_week is None
 
 
+def test_an_admitted_dfs_takes_turns_with_a_local_flex_award(tmp_path: Path) -> None:
+    """Hypothetical (v1 never admits DFS): DFS x LF may only jump, so DFS is barred exactly in the
+    award's windows and live everywhere else (D-NEW-SIZE03-8)."""
+    site = _site(tmp_path, awarded=True)
+    alloc = allocate(site, LIB, [DFS], power_kw=POWER_KW)
+    idx = pd.date_range("2025-01-01", "2025-12-31 23:30", freq="30min")
+    bar = next(d for d in alloc.descriptors if d.constraint_id == "stacking_sale_bar_dfs")
+    assert bar.parameters is not None
+    in_award = commitment_mask(synthetic_local_flex_award(), idx)
+    assert in_award.any() and not in_award.all()
+    np.testing.assert_array_equal(commitment_mask(bar.parameters, idx), in_award)
+    assert any(n.startswith("DFS SALE BARRED inside the local-flex") for n in alloc.notes)
+    # With BM held as well, the BM x DFS exclusivity bars DFS all year instead.
+    both = allocate(site, LIB, [BM, DFS], power_kw=POWER_KW)
+    (w,) = both.bars[DFS]
+    assert (w.months, w.days_of_week, w.start_time, w.end_time) == (None, None, time(0), time(0))
+
+
 def test_ids_are_candidate_independent(tmp_path: Path) -> None:
     """The seam re-resolves only ids already present, so every power must emit the same ids."""
     site = _site(tmp_path, awarded=True, consent=(BM, DC))
@@ -412,6 +456,31 @@ def test_the_engine_wires_the_enforcer_into_every_gated_stream(tmp_path: Path) -
 # ====================================================================== ACCEPTANCE: the real MILP
 
 
+def _solve_week(site: SiteModel, registry: object) -> tuple[object, list, list[str]]:
+    """One 7-day MILP at the test power, its constraints resolved from ``registry``'s seam."""
+    constraints = dispatch_constraints_for(
+        list(MarketStream),
+        site,
+        LIB,
+        registry=registry,  # type: ignore[arg-type]
+        candidate_power_kw=POWER_KW,
+    )
+    solver = MilpDispatchSolver(registry=registry, seed=0)  # type: ignore[arg-type]
+    res = solver.solve(
+        DispatchProblem(
+            site_model=site,
+            assumptions=LIB,
+            power_kw=POWER_KW,
+            energy_kwh=ENERGY_KWH,
+            duration_hours=ENERGY_KWH / POWER_KW,
+            requested_streams=list(MarketStream),
+            constraints=constraints,
+        )
+    )
+    assert res.solver_status.value == "optimal", res.warnings
+    return solver.last_schedule(), constraints, list(res.warnings)
+
+
 @pytest.fixture(scope="module")
 def solved(tmp_path_factory: pytest.TempPathFactory) -> Iterator[dict[str, object]]:
     """A 7-day January SYNTHETIC site with a local-flex award and an evidenced, consented BM."""
@@ -423,33 +492,11 @@ def solved(tmp_path_factory: pytest.TempPathFactory) -> Iterator[dict[str, objec
     assert eng.gate.verdict(BM, site).admits and not eng.gate.verdict(DFS, site).admits
     _, idx = write_hh_csv(tmp / "idx.csv", days=7)
 
-    def run(registry: object) -> tuple[object, list, list[str]]:
-        constraints = dispatch_constraints_for(
-            list(MarketStream),
-            site,
-            LIB,
-            registry=registry,  # type: ignore[arg-type]
-            candidate_power_kw=POWER_KW,
-        )
-        solver = MilpDispatchSolver(registry=registry, seed=0)  # type: ignore[arg-type]
-        res = solver.solve(
-            DispatchProblem(
-                site_model=site,
-                assumptions=LIB,
-                power_kw=POWER_KW,
-                energy_kwh=ENERGY_KWH,
-                duration_hours=ENERGY_KWH / POWER_KW,
-                requested_streams=list(MarketStream),
-                constraints=constraints,
-            )
-        )
-        assert res.solver_status.value == "optimal", res.warnings
-        return solver.last_schedule(), constraints, list(res.warnings)
-
-    sched, constraints, warnings = run(eng.registry)
-    plain, plain_constraints, _ = run(default_registry())
+    sched, constraints, warnings = _solve_week(site, eng.registry)
+    plain, plain_constraints, _ = _solve_week(site, default_registry())
     yield {
         "eng": eng,
+        "objs": objs,
         "site": site,
         "idx": idx,
         "sched": sched,
@@ -468,21 +515,23 @@ def _lf_up_kw(constraints: list, idx: pd.DatetimeIndex) -> np.ndarray:
     return out
 
 
-def _audit(solved: dict, sched_key: str, constraints_key: str) -> list[str]:
+def _audit(
+    solved: dict, sched_key: str, constraints_key: str, *, sched: object | None = None
+) -> list[str]:
     eng: UnderwritingEngine = solved["eng"]  # type: ignore[assignment]
     site: SiteModel = solved["site"]  # type: ignore[assignment]
     idx: pd.DatetimeIndex = solved["idx"]  # type: ignore[assignment]
-    sched = solved[sched_key]
+    schedule: Any = solved[sched_key] if sched is None else sched
     alloc = eng.stacking.handed_out(site.site_id, POWER_KW)
     assert alloc is not None
     return audit_schedule(
         alloc,
         idx,
-        charge_kw=sched.charge_kw,  # type: ignore[attr-defined]
-        discharge_kw=sched.discharge_kw,  # type: ignore[attr-defined]
-        export_kw=sched.export_kw,  # type: ignore[attr-defined]
-        contracted_up_kw=_lf_up_kw(solved[constraints_key], idx),  # type: ignore[arg-type]
-        dfs_price=sched.dfs_price_gbp_per_kwh,  # type: ignore[attr-defined]
+        charge_kw=schedule.charge_kw,
+        discharge_kw=schedule.discharge_kw,
+        export_kw=schedule.export_kw,
+        contracted_up_kw=_lf_up_kw(solved[constraints_key], idx),
+        dfs_price=schedule.dfs_price_gbp_per_kwh,
         lf_awards=site.local_flex_awards or (),
     )
 
@@ -561,3 +610,103 @@ def test_the_export_overlay_exports_nothing_in_an_award_window(
 
 def test_held_sales_are_the_only_streams_the_allocator_holds() -> None:
     assert set(HELD_STREAMS) == {BM, DC}
+
+
+# ====================================================================== MUTATIONS: a broken
+# constraint is caught. Each case breaks one link of the enforcement, re-solves the same SYNTHETIC
+# week, and the independent audit must report MW sold twice (or a barred sale made). A mutation
+# the audit cannot see would make the acceptance test above vacuous.
+
+
+def _hold_kinds(kinds: frozenset[str]) -> object:
+    def patch(mp: pytest.MonkeyPatch) -> None:
+        import gridq.constraint_library.commitments as cm
+
+        mp.setattr(cm, "STACKING_HOLD_KINDS", kinds)
+
+    return patch
+
+
+def _no_sale_bars(mp: pytest.MonkeyPatch) -> None:
+    import gridq.constraint_library.commitments as cm
+
+    mp.setattr(cm, "sale_bar_mask", lambda *_a, **_k: None)
+
+
+@pytest.mark.parametrize(
+    ("mutate", "breach"),
+    [
+        # The compiler drops every hold row: the dispatch spends the MW BM holds.
+        (_hold_kinds(frozenset()), "envelope"),
+        # The compiler builds the up row only: the dispatch absorbs into BM's downward hold.
+        (_hold_kinds(frozenset({"stacking_hold_up"})), "down"),
+        # The solver ignores sale bars: the dispatch chases a DFS sale the basis bars.
+        (_no_sale_bars, "DFS priced in a barred half-hour"),
+    ],
+    ids=["no_hold_rows", "no_down_row", "no_sale_bars"],
+)
+def test_a_broken_constraint_is_caught_by_the_audit(
+    solved: dict, monkeypatch: pytest.MonkeyPatch, mutate: object, breach: str
+) -> None:
+    mutate(monkeypatch)  # type: ignore[operator]
+    eng: UnderwritingEngine = solved["eng"]  # type: ignore[assignment]
+    broken, broken_constraints, _ = _solve_week(solved["site"], eng.registry)  # type: ignore[arg-type]
+    solved_broken = {**solved, "broken": broken, "broken_constraints": broken_constraints}
+    found = _audit(solved_broken, "broken", "broken_constraints")
+    assert any(breach in line for line in found), found[:5]
+
+
+def test_an_allocator_that_ignores_the_award_is_caught(
+    solved: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Break the allocator, not the compiler: BM ranked above local flex holds MW inside the
+    award's windows, which the rules allow only to take turns. The audit re-reads the table."""
+    import gridq.underwriting.stacking as stacking_mod
+
+    monkeypatch.setattr(stacking_mod, "PRIORITY", (BM, *(s for s in t.PRIORITY if s is not BM)))
+    eng = UnderwritingEngine(basis(), solved["objs"])  # a fresh enforcer: no cached allocation
+    broken, broken_constraints, warnings = _solve_week(solved["site"], eng.registry)
+    found = _audit(
+        {**solved, "eng": eng, "broken": broken, "broken_constraints": broken_constraints},
+        "broken",
+        "broken_constraints",
+    )
+    assert any("holds MW inside local-flex award" in line for line in found), found[:5]
+    # The compiler still keeps the contract whole: it cut the hold and said so.
+    assert any(w.startswith("STACKING HOLD CUT") for w in warnings)
+
+
+def _with(sched: object, **arrays: np.ndarray) -> object:
+    import dataclasses
+
+    return dataclasses.replace(sched, **arrays)  # type: ignore[type-var]
+
+
+def test_the_audit_sees_a_single_half_hour_double_sale(solved: dict) -> None:
+    """Point mutations of the compliant schedule: each is a single double sale, and each is seen."""
+    eng: UnderwritingEngine = solved["eng"]  # type: ignore[assignment]
+    site: SiteModel = solved["site"]  # type: ignore[assignment]
+    sched = solved["sched"]
+    alloc = eng.stacking.handed_out(site.site_id, POWER_KW)
+    assert alloc is not None
+    assert _audit(solved, "sched", "constraints") == []
+    idx: pd.DatetimeIndex = solved["idx"]  # type: ignore[assignment]
+    held_up = np.zeros(len(idx))
+    for d in alloc.descriptors:
+        if d.kind == "stacking_hold_up" and d.parameters is not None:
+            held_up += np.where(
+                commitment_mask(d.parameters, idx), d.parameters.committed_power_kw, 0.0
+            )
+    k = int(np.argmax(held_up))
+    assert held_up[k] > 0
+    bump = np.zeros(len(idx))
+    bump[k] = alloc.envelope_kw + 1.0  # past the envelope whatever else runs there
+    over = _with(sched, discharge_kw=sched.discharge_kw + bump)  # type: ignore[attr-defined]
+    found = _audit(solved, "sched", "constraints", sched=over)
+    assert len(found) == 1 and str(idx[k]) in found[0] and "up" in found[0]
+    # A DFS price in one barred half-hour.
+    price = np.zeros(len(idx))
+    price[k] = 0.5
+    priced = _with(sched, dfs_price_gbp_per_kwh=price)
+    found = _audit(solved, "sched", "constraints", sched=priced)
+    assert found == [f"{idx[k]}: DFS priced in a barred half-hour"]
