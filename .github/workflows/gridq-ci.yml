@@ -159,7 +159,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           python .github/ci/junit_summary.py summary.md summary.json fast-tier.xml \
-            >> "$GITHUB_STEP_SUMMARY" || true
+            | tee -a "$GITHUB_STEP_SUMMARY" || true
 
   golden-pins:
     # The golden pins run a full demo quote twice at import, so they run alone (see the tier script).

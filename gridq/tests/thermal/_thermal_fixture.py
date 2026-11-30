@@ -11,6 +11,7 @@ recommended preset (opt-in, cited in `gridq.thermal.sources`) for the IT-inlet l
 from __future__ import annotations
 
 import functools
+import math
 from datetime import UTC, datetime
 from typing import Any, Final, Literal
 
@@ -129,6 +130,18 @@ START: Final = datetime(2025, 1, 1, tzinfo=UTC)
 N_HALF_HOURS: Final = 366 * 48 + 96
 
 
+def _libm(fn: Any, x: np.ndarray) -> np.ndarray:
+    """``fn`` (``math.sin``/``math.cos``) element by element, never the numpy ufunc.
+
+    The pins built on this fixture (the IC-11 1.2.0 surface's ``input_hash`` over the drivers'
+    bytes; the reference-policy trajectory) need the drivers bit-identical on every platform.
+    The numpy ufunc is not: on x86-64 with AVX-512 numpy uses its own SIMD kernels, and GitHub's
+    Linux runner gave different last bits from the arm64 Mac the pins were minted on (WP-PLAT-01,
+    D-NEW-PLAT01-4). On that Mac the ufunc and libm agree bit for bit on every angle here
+    (checked under numpy 2.4.6), so this changes no value the pins were minted from."""
+    return np.fromiter((fn(float(t)) for t in x), dtype=np.float64, count=x.size)
+
+
 def drivers(seed: int = 20261126, flat: bool = False) -> DriverSeries:
     """An invented year: heat to extract 430-760 kWth with a day shape, and a dry bulb with a
     seasonal and daily swing. Each half-hour carries a +-25 kWth and +-0.6 °C bound.
@@ -142,12 +155,12 @@ def drivers(seed: int = 20261126, flat: bool = False) -> DriverSeries:
     if flat:
         heat = np.clip(590.0 + rng.normal(0, 4, j.size), 590.0, 600.0)
     else:
-        heat = 590.0 + 110.0 * np.sin((hours - 9.0) / 24.0 * 2 * np.pi)
+        heat = 590.0 + 110.0 * _libm(math.sin, (hours - 9.0) / 24.0 * 2 * np.pi)
         heat = np.clip(heat + rng.normal(0, 15, j.size), 450.0, 740.0)
     temp = (
         11.0
-        - 7.0 * np.cos((day - 15.0) / 365.0 * 2 * np.pi)
-        + 4.0 * np.sin((hours - 9.0) / 24.0 * 2 * np.pi)
+        - 7.0 * _libm(math.cos, (day - 15.0) / 365.0 * 2 * np.pi)
+        + 4.0 * _libm(math.sin, (hours - 9.0) / 24.0 * 2 * np.pi)
         + rng.normal(0, 0.8, j.size)
     )
     return DriverSeries(

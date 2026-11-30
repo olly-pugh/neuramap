@@ -4,6 +4,77 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
 
 ---
 
+### D-NEW-PLAT01-1 — GridQ's CI in NeuraMap lives at the repository root, gated on GridQ paths
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-PLAT-01). Executed for Olly.
+  It is not the owner's own words. Placeholder number, renumbered at merge.
+- **Context.** `gridq/.github/workflows/{ci,nightly}.yml` were written for NeuraEnergy/uk, where GridQ is
+  the repository root. GitHub runs workflows only from the root `.github/workflows/`, so in NeuraMap they
+  never ran. The NeuraMap root is also Karim's static site, whose changes need no GridQ suite.
+- **Decision.**
+  - (a) **Root workflows.** `.github/workflows/gridq-ci.yml` and `gridq-nightly.yml` carry the same jobs,
+    pins, determinism environment, golden pins and JUnit summary, with `working-directory: gridq`. GridQ
+    is installed editable (`pip install --no-deps -e .` after the lock), so `import gridq` needs no
+    `PYTHONPATH=src`.
+  - (b) **The dead copies are deleted,** not kept beside the live ones: two definitions of one gate drift,
+    and a reader of `gridq/.github/workflows/` would take a file that never runs for the gate. The tier
+    script and `junit_summary.py` stay in `gridq/.github/ci/`, called by the root workflows: the tiers
+    remain GridQ's own, the one definition a developer and CI both run. NeuraEnergy/uk keeps its own copies.
+  - (c) **Path gating by a `changes` job, not by `on.paths`.** The job diffs the event's range (PR base to
+    head; push before to after) for `gridq/**` or the workflow file. On a site-only change the four GridQ
+    jobs skip and `ci-gate` passes with "no GridQ change"; on any GridQ change `ci-gate` requires all four to
+    succeed. A new branch, an undiffable history or a manual run counts as a GridQ change. With `on.paths`
+    a site-only PR would never report `ci-gate`, and a required check that never reports blocks the merge.
+  - (d) **Triggers:** every `pull_request`; `push` to `main` and `neura/**` (the uk repo's `roadmap/**` is
+    NeuraMap's `neura/**`); `workflow_dispatch`.
+  - (e) **The seven ruff errors the gate surfaced are fixed** (`conftest.py`, a comment in
+    `tests/ops/test_demonstrator_mw.py`), and `conftest.py` joins the format check. No behaviour changes.
+- **Reason.** The gate must run where GridQ is built, report on every PR so it can be required, and stay one
+  definition.
+- **Alternatives considered.** Keeping the gridq copies as uk-only documentation (dead code that reads as
+  live); a thin root workflow calling a reusable workflow under `gridq/.github` (GitHub only calls reusable
+  workflows from `.github/workflows/`); workflow-level `paths` filters (blocks site-only PRs once required).
+- **Consequences.** Branch protection, when the owner turns it on, requires the one check `ci-gate`.
+
+### D-NEW-PLAT01-2 — The nightly tests `neura/gridq`, and its clock starts when the file reaches `main`
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-PLAT-01). Executed for Olly.
+  It is not the owner's own words. Placeholder number, renumbered at merge.
+- **Context.** The uk nightly checked out `main`. NeuraMap's `main` is Karim's site and has no `gridq/`;
+  GridQ's integration branch is `neura/gridq`. GitHub fires `schedule` only from the workflow file on the
+  default branch (`main`).
+- **Decision.**
+  - (a) A scheduled run tests `neura/gridq`; a manual run, or a push to a `neura/**` branch that changes the
+    nightly file, tests the branch it ran on. A `resolve` job fixes the commit once, so every shard tests the
+    same commit, and the published record (`nightly-results.json`) names the branch, commit and run id.
+  - (b) The schedule is not forced on now: neither changing the fork's default branch nor pushing to
+    Karim's `main` is this package's to do. Until `gridq-nightly.yml` reaches `main` (by the PR route of the
+    NeuraMap home rule), the nightly runs on dispatch (`gh workflow run gridq-nightly.yml --ref <branch>`).
+- **Reason.** Test what is integrated, publish which commit the counts are for, and do not change Karim's
+  branch or the fork's settings from a CI package.
+- **Alternatives considered.** Making `neura/gridq` the default branch (changes what every visitor and PR
+  sees); a scheduler workflow pushed to `main` now (an unreviewed change to Karim's branch).
+- **Consequences.** The 02:17 UTC clock starts the day the file lands on `main`; until then a person or
+  session dispatches it.
+
+### D-NEW-PLAT01-3 — Acceptance 1 is proved by a throwaway PR; protection is the owner's switch
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-PLAT-01). Executed for Olly.
+  It is not the owner's own words. Placeholder number, renumbered at merge.
+- **Decision.** No branch protection is changed here: the integrator pushes merges straight to
+  `neura/gridq`, and requiring checks on it changes how every package lands. The gate is proved instead by a
+  PR inside the fork with a deliberately broken golden pin, on which `ci-gate` fails (PR and run ids in the
+  handoff entry), then closed and its branch deleted. "Cannot merge" becomes a hard block when the owner
+  requires the status check `ci-gate` (workflow "GridQ CI") on `neura/gridq` (and `main` once GridQ is there),
+  with "Require branches to be up to date" on and no bypass for administrators if pushes must go through PRs.
+- **Reason.** The check exists and fails on a break; whether merges must wait for it is a process decision
+  for the owner.
+- **Alternatives considered.** Turning protection on now (blocks the integrator's direct pushes unannounced).
+- **Consequences.** Until protection is on, a red `ci-gate` warns but does not stop a direct push.
+
 ### D246 — Where the 1.2.0 tag sits, and what 1.2.0 leaves for the next IC-11 minor
 
 - **Date:** 2026-11-30
