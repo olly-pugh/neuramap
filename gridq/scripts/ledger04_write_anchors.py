@@ -159,6 +159,27 @@ anchors = [
         "-CAfile anchors/freetsa_cacert.pem -untrusted anchors/freetsa_tsa.crt",
     ),
 ]
+# Appended after the port landed (D-NEW-LEDGER04-8, -9): the public fork's record of the branch.
+anchors.append(
+    dict(
+        anchor_id="github-neuramap-branch-neura-wp-ledger04-8540b27",
+        method="github_event",
+        covers=[sub(*COOL), sub(*IMP), sub(*REG), sub(*SRC)],
+        at="2026-11-30T11:38:03Z",
+        authority="GitHub (repository activity timestamp)",
+        third_party=True,
+        visibility="public",
+        locator="GitHub repository activity 52472457524: branch_creation of "
+        "refs/heads/neura/wp-ledger04, repository olly-pugh/neuramap (public), before "
+        "0000000000000000000000000000000000000000, after "
+        "8540b27cba092364429c7e9d9babcb8dfb98ec0d, actor olly-pugh",
+        git_commit="8540b27cba092364429c7e9d9babcb8dfb98ec0d",
+        tree_prefix="gridq/",
+        **TSA_NA,
+        check="gh api 'repos/olly-pugh/neuramap/activity?ref=refs/heads/neura/wp-ledger04'; "
+        "then " + DOC,
+    )
+)
 rec = {"kind": "preregistration_anchors", "version": 1, "anchors": anchors}
 AnchorRecord.model_validate_json(json.dumps(rec))
 ANCHORS_PATH.write_text(json.dumps(rec, indent=1, sort_keys=True, ensure_ascii=False) + "\n")

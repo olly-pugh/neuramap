@@ -203,6 +203,52 @@
     "reason": "the token signs the file's bytes, wherever they sit"
    },
    "visibility": "public"
+  },
+  {
+   "anchor_id": "github-neuramap-branch-neura-wp-ledger04-8540b27",
+   "at": "2026-11-30T11:38:03Z",
+   "authority": "GitHub (repository activity timestamp)",
+   "check": "gh api 'repos/olly-pugh/neuramap/activity?ref=refs/heads/neura/wp-ledger04'; then git show <commit>:<prefix><path> | grep -v '^Pre-registration hash:' | shasum -a 256 for a method document; git show <commit>:<prefix><path> | shasum -a 256 for a file",
+   "covers": [
+    {
+     "held_as": "bytes",
+     "path": "docs/methods/cooling_flex_baseline_method_v1.md",
+     "sha256": "sha256:c164f04ce7c1058f41f205c263c0bef3e34c0108c8dda1a1eb615834b6f4e95a",
+     "what": "method_document"
+    },
+    {
+     "held_as": "bytes",
+     "path": "docs/methods/import_reduction_baseline_method_v1.md",
+     "sha256": "sha256:b16346c9f47aa5c795915f994a199c11e3911937dd293fe3b7e5c5f279f0e9a2",
+     "what": "method_document"
+    },
+    {
+     "held_as": "bytes",
+     "path": "src/gridq/preregistered_baselines/registry.v1.json",
+     "sha256": "sha256:9285810cdda249de026f8a034a04fe8e02dea7413196ca8f306cc569feec0b48",
+     "what": "registry_file"
+    },
+    {
+     "held_as": "bytes",
+     "path": "src/gridq/preregistered_baselines/p376_sources.v1.json",
+     "sha256": "sha256:aa6e444b407f94a9ad161d91bc8af577a731167879bb5df77e71c1bf967d3be8",
+     "what": "sources_record"
+    }
+   ],
+   "git_commit": "8540b27cba092364429c7e9d9babcb8dfb98ec0d",
+   "locator": "GitHub repository activity 52472457524: branch_creation of refs/heads/neura/wp-ledger04, repository olly-pugh/neuramap (public), before 0000000000000000000000000000000000000000, after 8540b27cba092364429c7e9d9babcb8dfb98ec0d, actor olly-pugh",
+   "method": "github_event",
+   "third_party": true,
+   "token": {
+    "kind": "not_applicable",
+    "reason": "not an RFC 3161 anchor"
+   },
+   "token_sha256": {
+    "kind": "not_applicable",
+    "reason": "not an RFC 3161 anchor"
+   },
+   "tree_prefix": "gridq/",
+   "visibility": "public"
   }
  ],
  "kind": "preregistration_anchors",
