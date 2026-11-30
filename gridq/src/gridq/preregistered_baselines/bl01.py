@@ -52,7 +52,12 @@ from gridq.preregistered_baselines.registration import (
     Preregistration,
     preregistration_verdict,
 )
-from gridq.preregistered_baselines.telemetry_binding import BL01_ENTITY, Ic14Series, require_point
+from gridq.preregistered_baselines.telemetry_binding import (
+    BL01_ENTITY,
+    Ic14Series,
+    require_ic14,
+    require_point,
+)
 
 __all__ = [
     "CURATION",
@@ -386,6 +391,7 @@ def _unadjusted(
 
 
 def _check_entity(entity: Sequence[Ic14Series]) -> None:
+    require_ic14(entity, "a Baselined Entity")
     if not entity:
         raise ValueError("a Baselined Entity has at least one series")
     ids = [s.descriptor.series_id for s in entity]

@@ -12,8 +12,9 @@ pinned here by the file's SHA-256, so an edit to a registered record fails the p
 
 1. **By hash.** The registered ``document_hash`` recomputes from the method file, equals the hash
    the file states, and for the cooling method equals the hash WP-THERM-04 recorded at its tag.
-2. **By time.** Each record states ``registered_no_later_than``. Git holds the commit that added
-   the registry; a push to a third party (GitHub) dates it independently.
+2. **By time.** Each record states ``registered_no_later_than``, Neura's word. `anchors` lists
+   who else can date the registration (GitHub events, RFC 3161 tokens) and derives the public
+   bound; `anchors.require_preregistered` is the gate a consumer calls.
 3. **By data.** `preregistration_verdict` compares the bound with the first live IC-14 sample a
    computation reads: earlier data makes the result "not pre-registered", stated on the result
    (method v1 section 20.6). Synthetic fixtures make it "synthetic", never evidence.

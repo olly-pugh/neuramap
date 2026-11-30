@@ -74,6 +74,7 @@ from gridq.preregistered_baselines.telemetry_binding import (
     PLANT_POWER,
     SETPOINT_ECHO,
     Ic14Series,
+    require_ic14,
     require_point,
 )
 
@@ -450,6 +451,7 @@ class _Drivers:
 
 
 def _drivers(plan: CoolingPlanBinding, telemetry: Sequence[Ic14Series]) -> _Drivers:
+    require_ic14(telemetry, "the cooling telemetry")
     by_point: dict[str, Ic14Series] = {}
     for s in telemetry:
         if s.descriptor.site_id != plan.site_id:

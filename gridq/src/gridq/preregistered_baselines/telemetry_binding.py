@@ -10,7 +10,7 @@ comes from an `Ic14Series`: a descriptor and the raw batches bound to it by hash
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import Annotated, Final, Literal
 
 from pydantic import Field, model_validator
@@ -33,8 +33,10 @@ __all__ = [
     "BL01_ENTITY",
     "COOLING_BINDINGS",
     "Ic14Series",
+    "NotIc14",
     "PointRule",
     "QuantityBinding",
+    "require_ic14",
     "require_point",
 ]
 
@@ -99,6 +101,21 @@ class PointRule(ContractModel):
                 alt(a.value for a in self.aspects),
             )
         )
+
+
+class NotIc14(TypeError):
+    """A baseline was handed measured input that is not IC-14 telemetry."""
+
+
+def require_ic14(series: object, what: str) -> Sequence[Ic14Series]:
+    """Refuse any measured input but a sequence of `Ic14Series` (WP-LEDGER-04 acceptance 2, at
+    run time: the signatures say it, this enforces it for a caller that ignores them)."""
+    if isinstance(series, str | bytes) or not isinstance(series, Sequence):
+        raise NotIc14(f"{what} is a sequence of Ic14Series, not {type(series).__name__}")
+    for s in series:
+        if not isinstance(s, Ic14Series):
+            raise NotIc14(f"{what} reads IC-14 series only, not {type(s).__name__}")
+    return series
 
 
 def require_point(key: str, rule: PointRule, what: str) -> PointName:

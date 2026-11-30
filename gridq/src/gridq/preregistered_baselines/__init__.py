@@ -10,10 +10,18 @@ from IC-14 telemetry alone:
   `cooling.same_day_adjustment`, `cooling.event_baseline`).
 
 `registration` holds the registration records (IC-4 ``baseline_method``, self-issued, ADR-D10
-option b) and the pre-registration verdict; `telemetry_binding` binds the methods' quantities to
-IC-14 fields. ``python -m gridq.preregistered_baselines`` verifies the registry offline.
+option b) and the pre-registration verdict; `anchors` the third-party time anchors and the
+consumer gate `require_preregistered`; `sources` the P376 source record the BL01 replica was
+checked against; `telemetry_binding` binds the methods' quantities to IC-14 fields.
+``python -m gridq.preregistered_baselines`` verifies the registry offline.
 """
 
+from gridq.preregistered_baselines.anchors import (
+    NotPreregistered,
+    load_anchors,
+    public_bound,
+    require_preregistered,
+)
 from gridq.preregistered_baselines.registration import (
     COOLING_METHOD_HASH,
     IMPORT_REDUCTION_METHOD_HASH,
@@ -25,15 +33,21 @@ from gridq.preregistered_baselines.registration import (
     registration_for,
     resolve_registration,
 )
+from gridq.preregistered_baselines.sources import load_sources
 
 __all__ = [
     "COOLING_METHOD_HASH",
     "IMPORT_REDUCTION_METHOD_HASH",
     "SELF_ISSUED_LABEL",
     "BaselineRegistration",
+    "NotPreregistered",
     "Preregistration",
+    "load_anchors",
     "load_registry",
+    "load_sources",
     "preregistration_verdict",
+    "public_bound",
     "registration_for",
+    "require_preregistered",
     "resolve_registration",
 ]

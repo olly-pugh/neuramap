@@ -2,8 +2,8 @@
 demonstrator data, and the registered cooling hash is the one WP-THERM-04 recorded.
 
 Checked by hash (recompute, stated line, WP-THERM-04's tag), by the pinned registry bytes and
-record hashes, by time (the registry's own commit and the cooling tag, through git when it is
-available), and by data (the pre-registration verdict on a computation's inputs).
+record hashes, by time (the cooling tag through git when it is available; third-party anchors in
+test_anchors.py), and by data (the pre-registration verdict on a computation's inputs).
 """
 
 from __future__ import annotations
@@ -208,14 +208,10 @@ def test_bound_is_after_the_cooling_tag_and_is_the_stated_bound():
     assert datetime.fromisoformat(tagged) <= BOUND
 
 
-def test_the_commit_that_added_the_registry_predates_the_bound():
-    added = _git(
-        "log", "--diff-filter=A", "--format=%aI", "--", REGISTRY_PATH.relative_to(ROOT).as_posix()
-    )
-    if added is None:
-        pytest.skip("the registry is not committed in this clone yet")
-    first = datetime.fromisoformat(added.splitlines()[-1])
-    assert first <= BOUND
+# The commit that adds the registry to a clone is not a time anchor: a port or a rebase gives it
+# a later date (the fork's port is 2026-11-30, after the bound), and a git date is the author's
+# own clock anyway. The bound is checked against third-party anchors in test_anchors.py:
+# test_each_registration_bound_is_backed_by_a_third_party_anchor (D-NEW-LEDGER04-13).
 
 
 # --------------------------------------------------------------------------------------------

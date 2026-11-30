@@ -4,6 +4,168 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
 
 ---
 
+### D-NEW-LEDGER04-13 — The registry's git commit date is not a time anchor; the stated bound is checked against third-party anchors
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-LEDGER-04). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** `test_the_commit_that_added_the_registry_predates_the_bound` is removed. In its
+  place, `test_anchors.py::test_each_registration_bound_is_backed_by_a_third_party_anchor` requires
+  each record's `registered_no_later_than` to be no earlier than some third-party anchor holding
+  both the method document and the registry (D-NEW-LEDGER04-9).
+- **Reason.** The test went red on the port (D-NEW-LEDGER04-8). The fork commit that adds the
+  registry is dated 2026-11-30, after the 2026-11-27 bound, because a port re-commits the same
+  bytes. The bound was never wrong: GitHub saw the same registry bytes on 2026-11-26. A git date
+  is also the author's own clock, so even when it passed it proved nothing to a third party.
+- **Alternatives considered.**
+  - Moving the bound to the port date. That would understate what is provable.
+  - Skipping the test when the commit is a port. That would leave the bound unchecked.
+- **Consequences.** The bound is checked against GitHub's clock and FreeTSA's, never git's.
+
+### D-NEW-LEDGER04-12 — Acceptance 2 is enforced in the source and at run time, not only in the signatures
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-LEDGER-04). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** `tests/preregistered_baselines/test_isolation.py` parses `bl01.py`, `cooling.py`
+  and `telemetry_binding.py` and refuses:
+  - any import outside an allow-list: the pure standard library (not `os`, `io`, `urllib`,
+    `socket`, `subprocess`, `csv` and other I/O modules), numpy, pydantic, the four contract
+    modules `_base`, `evidence`, `telemetry_series` and `thermal_flex`, and this package's
+    `registration` and `telemetry_binding`;
+  - any file read. The one exception is `cooling._CODE_HASH`, which hashes its own source;
+  - any string naming a data directory.
+
+  At run time, `telemetry_binding.require_ic14` raises `NotIc14` for any measured input that is
+  not a sequence of `Ic14Series`. `bl01._check_entity` and `cooling._drivers` call it first, and
+  every cooling entry point reaches its telemetry only through `_drivers`.
+- **Reason.** A signature annotation does not stop a caller, and a compute module that imports an
+  I/O module can read past its inputs. The acceptance says "IC-14 telemetry alone", so it is
+  enforced where the computation runs.
+- **Alternatives considered.**
+  - An import-time hook. It would be heavier and would not cover the runtime type.
+  - A runtime check alone. It would miss a module that opens a file for itself.
+- **Consequences.** `cooling.py`'s bytes changed, so its `_CODE_HASH` changed. No pinned figure
+  depends on that hash. A compute module that needs a new import makes the allow-list a reviewed
+  change.
+
+### D-NEW-LEDGER04-11 — `require_preregistered`: ADR-D10's refusal at the use boundary, held to the public bound
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-LEDGER-04). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** `anchors.require_preregistered(verdict)` returns the verdict, or raises
+  `NotPreregistered`. It refuses a verdict whose status is `synthetic` or `not_preregistered`. It
+  also refuses one whose first live sample predates the anchored bound. By default that bound is
+  the **public** bound (`public=True`): the earliest time anyone can check both the method
+  document and the registry. A consumer that presents a baseline as pre-registered calls the gate:
+  an IC-11 verification surface, a ledger record or a demonstrator report.
+- **Reason.** ADR-D10 option b lets Neura issue its own pre-registration records, and has
+  consumers refuse self-issued records where they need more than Neura's word. The verdict
+  (D-NEW-LEDGER04-7) labels every result and refuses none. This gate is where the refusal belongs.
+  Holding it to the public bound means "pre-registered" can be checked by someone outside Neura.
+- **Alternatives considered.**
+  - Gating on the stated bound. That is Neura's word, backed only by a private repository.
+  - Refusing at compute time. That loses the audit trail, as D-NEW-LEDGER04-7 sets out.
+- **Consequences.** The v1 public bound is 2026-11-30T11:12:38Z, FreeTSA's token over the
+  registry. There is no demonstrator data yet, so nothing real is refused. `public=False` is
+  available to a consumer that can see the private anchors.
+
+### D-NEW-LEDGER04-10 — The P376 source record sits beside the frozen method; quotes are checked, [U] points settled or kept open
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-LEDGER-04). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** `scripts/ledger04_capture_sources.py` fetches five public documents and writes
+  `p376_sources.v1.json`, which is pinned in `sources.SOURCES_SHA256` and time-stamped by FreeTSA.
+  The five documents are: Elexon's BMD v3.0, the P376 page, the Annex X-1 v115.0 government PDF,
+  the live Annex X-1 v133.0 and BSCP602 v10.0. For each one the record keeps:
+  - the URL and the time it was fetched;
+  - the SHA-256 of the bytes and of the extracted text, with the extraction rule;
+  - the version and effective date the publisher states;
+  - 46 clause checks. Each is a verbatim quote, found in the text (whitespace ignored, because
+    bscdocs markup splits words at glossary links), with the method sections it supports.
+
+  The frozen method document (`b16346c9…`) is not edited.
+- **Reason.** The brief asks for transcription with URL, version, clause and SHA-256, and for no
+  invented parameter. The method's hash is registered, so a later reading cannot go into it.
+- **Findings.**
+  - The BMD is still v3.0, effective 2024-11-07, LIVE. Every clause the method takes from it is
+    quoted.
+  - The Table 2 versus 3.4.2(b) discrepancy ("five to nine" against "six to 10") is still on the
+    page. It is recorded, not resolved.
+  - The government Annex X-1 PDF is byte-identical to the copy the method's author hashed.
+  - The live Annex X-1 v133.0 defines Gate Closure, Settlement Day, Business Day and Working Day
+    as before. This settles the method's section 3 [U].
+  - BSCP602 section 2.14.1 lets an Event Day notification be updated up to 30 calendar days after
+    the event. This settles section 11.4 [U]: SVAA's figure can move after a replica result, which
+    section 11 already treats as a variance.
+- **Still unconfirmed.**
+  - Section 8.6: whether a Replacement Reserve Instruction counts as an Acceptance. This needs a
+    person to ask the BSC Service Desk.
+  - The BMD page's PDF is named `v3.1` while the page states 3.0.
+  - Annex S-2 and BSCP503/603 were not read.
+- **Alternatives considered.**
+  - Editing the method. That would break its registration.
+  - A method v2. No rule changed, so a v2 is not needed.
+- **Consequences.** A re-capture is a `p376_sources.v2.json`, never an overwrite.
+
+### D-NEW-LEDGER04-9 — Third-party time anchors: a stated bound and a public bound
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-LEDGER-04). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** `anchors.v1.json` lists who can date the registration. Each anchor has a method,
+  the subjects it covers by SHA-256, a time, an authority, third-party yes or no, public or
+  private, a locator and a check. The anchors are:
+  - the two NeuraEnergy/uk method tags. These are git and Neura's own clock;
+  - GitHub's CreateEvent for the private uk branch at 4db9076, 2026-11-26T23:07:29Z. This is
+    third-party and private, and holds both documents and the registry;
+  - GitHub's PushEvent on the public fork at c2e289f, 2026-11-26T22:16:04Z. This holds the cooling
+    document;
+  - two FreeTSA RFC 3161 tokens. One is over the registry, 2026-11-30T11:12:38Z, and also holds
+    both document hashes stated in the registry. The other is over the source record. Both tokens
+    are committed with FreeTSA's certificates.
+
+  The **stated** bound must be backed by a third-party anchor of any visibility: GitHub's private
+  event backs 2026-11-27. The **public** bound is the latest, over document and registry, of each
+  one's earliest public third-party anchor: 2026-11-30T11:12:38Z.
+- **Reason.** ADR-D10 makes the record self-issued. Its time is the part a stranger cannot take on
+  trust. GitHub's and a time-stamping authority's clocks are independent of Neura's. An RFC 3161
+  token can be checked offline by anyone, for as long as the token is kept. Keeping the two bounds
+  apart says exactly who can check what, and when.
+- **Alternatives considered.**
+  - Pushing the uk tags to the public fork. That would publish private uk history, including
+    customer data.
+  - Trusting the stated bound. That is Neura's word alone.
+  - A blockchain anchor (OpenTimestamps). It needs a client this repository does not carry. RFC
+    3161 is checked with openssl.
+- **Consequences.** The tests verify every token with openssl. They also check every git and
+  GitHub anchor's bytes at its commit, in this clone or in a NeuraEnergy/uk clone beside it. Where
+  no such clone exists, they skip and say why. GitHub keeps events for 90 days, so the tokens
+  outlive the event locators. The port's own push (D-NEW-LEDGER04-8) is appended as an anchor
+  after it lands.
+
+### D-NEW-LEDGER04-8 — WP-LEDGER-04 is ported to the public NeuraMap fork from NeuraEnergy/uk 4db9076
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-LEDGER-04). Executed for Olly.
+  It is not the owner's own words.
+- **Decision.** The WP-LEDGER-04 diff from NeuraEnergy/uk (d830c73..4db9076) is applied under
+  `gridq/` on `neura/wp-ledger04`. It brings the package, both method documents, the registry, the
+  tests, the OPS-11 re-binding, and decisions D-NEW-LEDGER04-1 to -7 with their changelog entry.
+  It is committed as 5123265. The method documents and the registry are byte-identical to uk's, so
+  every registered hash carries over. The uk tags stay in uk.
+- **Reason.** Open Atlas and GridQ results live in the public fork (NeuraMap as home). The
+  registration's value is that its bytes do not change, so they are ported as they are, never
+  re-derived.
+- **Alternatives considered.**
+  - Re-registering in the fork with a new bound. That would throw away GitHub's 2026-11-26
+    evidence.
+  - Cherry-picking the uk commit. That would bring private history with it.
+- **Consequences.** The port re-dates the registry's git commit, which D-NEW-LEDGER04-13 handles.
+  The integrator renumbers D-NEW-LEDGER04-1 to -13 on merge.
+
 ### D-NEW-LEDGER04-7 — A result computed on data older than its registration is labelled "not pre-registered", not refused
 
 - **Date:** 2026-11-26
