@@ -4,6 +4,68 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
 
 ---
 
+### D-NEW-THERM12-7 — Where the 1.2.0 tag sits, and what 1.2.0 leaves for the next IC-11 minor
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-THERM-12). Executed for Olly.
+  It is not the owner's own words. Placeholder number, renumbered at merge.
+- **Context.** The WIP said the integrator would tag 1.2.0 at merge. WP-THERM-05 (D205) named two
+  asks for "WP-THERM-12 / the next IC-11 version": a late-receipt reason and a revocation message.
+- **Decision.**
+  - (a) **Tag on the completing commit.** `contracts/ic11-thermal-flex/v1.2.0` is annotated and sits
+    on the commit that completes WP-THERM-12 on `neura/wp-therm12`, as IC-3, IC-5, IC-9 and IC-14 did
+    for their WPs, so the version Karim sees on the branch is the version the tag names.
+  - (b) **Both THERM-05 asks go to IC-11 1.3.0, with WP-THERM-07** (the event record on the wire).
+    A late-receipt reason only means something once `DcController.receive` emits it, and THERM-05's
+    controller stays exactly as released in this merge (it refuses late receipt as
+    `insufficient_notice`, tested). A revocation needs the event record to say what was released and
+    when, which is WP-THERM-07's message. Adding either now would be contract surface nothing emits.
+- **Reason.** One version, one tag, one meaning; no reason code ships without a producer and a test.
+- **Alternatives considered.** Adding `received_after_deadline` and a `FlexRevocation` payload to
+  1.2.0 (more surface in one release, but untested by any producer, and the controller would have to
+  change); leaving the tag to the integrator (the branch would carry an untagged version).
+- **Consequences.** The 1.2.0 reduction schemas still differ from 1.1.0 only in the version literal
+  and `direction_not_offered` (tested). The two asks are listed in the handoff entry.
+
+### D-NEW-THERM12-6 — Reconciling WP-THERM-12 with the merged WP-THERM-05 controller
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-THERM-12). Executed for Olly.
+  It is not the owner's own words. Placeholder number, renumbered at merge.
+- **Context.** WP-THERM-12 was built beside WP-THERM-05, which has since merged into `neura/gridq`
+  with `DcController` (reduction admission, D207), the safety filter (D206) and a two-minute
+  telemetry staleness rule. Three seams met.
+- **Decision.**
+  - (a) **`InstructionCheck.answer` keeps its 1.1.0 type** (`FlexAnswer | NotApplicable`): the
+    controller reads `answer.rebound`. The increase check gets its own `TurnUpCheck` (answer
+    `TurnUpAnswer | NotApplicable`), returned by `check_turn_up_instruction` and `admit`. Neither is
+    a wire payload, so no schema moves.
+  - (a2) **`PRECEDENCE` is not edited.** It still lists every reason a reduction can carry; the one
+    THERM-05 test that required it to list every `ResponseReason` now requires every reason except
+    `direction_not_offered`, which only a turn-up can carry.
+  - (b) **One staleness rule for both directions.** `admission.admit` uses the controller's
+    `STALE_AFTER` (two minutes) instead of its own five-minute constant.
+  - (c) **Admission of a pre-cool stays a pure function** (`gridq.thermal.admission`), the same shape
+    as the controller's receipt (contract reasons, then live reasons, from the measured state).
+    `DcController` still executes reductions only; executing an accepted pre-cool through the safety
+    filter (whose safe set already bounds the cold side, `-under`) is the follow-up that joins them.
+  - (d) **Acceptance (4) on the inlet itself.** On the SYNTHETIC base plant the loop band binds before
+    the inlet, so a further test reads the same certificate with a raised binding floor (21.45 °C,
+    a stricter SLA floor) and a widened loop band, leaving the inlet guard as the only one that can
+    bind; refusals and admissions match the prediction, and the oracle confirms both directions. The
+    inlet and staleness guards get mutants.
+  - (e) `turn_up._sweep_up` stays separate from `certificate._sweep` (D-NEW-THERM12-5 (d) 2):
+    WP-TWIN-01's tripwire on the certificate's update lines would fire on a fold, and folding both
+    onto `gridq.thermal.nodes` is WP-TWIN-01's named follow-up.
+- **Reason.** THERM-05's controller and its released behaviour stay exactly as merged, while the two
+  directions share the rules a dispatcher sees.
+- **Alternatives considered.** Widening `InstructionCheck.answer` and narrowing in the controller (an
+  edit to THERM-05 code for a typing artefact); wiring turn-up into `DcController` now (a second
+  controller change this WP does not need for its acceptance, and one that THERM-05's golden
+  trajectories would have to re-pin).
+- **Consequences.** `tests/thermal/test_thermal_turn_up.py::test_a_pre_cool_that_would_take_the_inlet_below_the_binding_floor_is_refused`;
+  two new mutants in `tests/thermal/test_thermal_turn_up_mutations.py`; mypy clean on the controller.
+
 ### D-NEW-THERM12-5 — Reconciliation of the four WP-THERM-12 rulings, and the deviations from them
 
 - **Date:** 2026-11-26

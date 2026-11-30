@@ -402,7 +402,8 @@ nesting, either point check, or either `binding_source` equality. See "Mutation 
 
 ### IC-11 1.2.0: demand increase (pre-cooling), WP-THERM-12
 
-Roadmap NEW-IC-11-TURNUP (B2-04). Decisions D-NEW-THERM12-1 to -5 (renumbered at merge).
+Roadmap NEW-IC-11-TURNUP (B2-04). Decisions D-NEW-THERM12-1 to -7 (renumbered at merge). Tag
+`contracts/ic11-thermal-flex/v1.2.0`, annotated, on the commit that completes WP-THERM-12.
 
 - **Companion payloads, not new fields** (D-NEW-THERM12-1). The canonical hash dumps every field and
   no field accepts `None`, so turn-up lives in two payloads that exist only at 1.2.0. The three
@@ -432,7 +433,8 @@ Roadmap NEW-IC-11-TURNUP (B2-04). Decisions D-NEW-THERM12-1 to -5 (renumbered at
   `check_pair` binds the two by id and hash and reports whether they are chained.
 - **One check for both ends, per direction** (D-NEW-THERM12-3, layer 1).
   `check_turn_up_instruction(surface, turn_up, instruction)` mirrors `check_instruction`: kW from
-  the start cell's turn-up curve, everything else over the whole event. A turn-up sent to a surface
+  the start cell's turn-up curve, everything else over the whole event. It returns a `TurnUpCheck`
+  (answer a `TurnUpAnswer`), so `InstructionCheck.answer` keeps its 1.1.0 type (D-NEW-THERM12-6). A turn-up sent to a surface
   with no turn-up capability is refused `direction_not_offered` (new in 1.2.0, and only an
   acknowledgement labelled 1.2.0 may carry it). `verify_acknowledgement` and `accepted_kw` take
   either instruction, and a turn-up is acknowledged only at 1.2.0. Layer 2, the live refusal of a

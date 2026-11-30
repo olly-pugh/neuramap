@@ -176,7 +176,10 @@ def test_the_table_covers_the_whole_precedence_except_unavailable_and_unknown() 
     contract's other reasons is fixed by `PRECEDENCE` itself."""
     covered = {r for _, r in TABLE}
     assert set(PRECEDENCE) - covered == {R.AVAILABILITY_UNAVAILABLE, R.AVAILABILITY_UNKNOWN}
-    assert len(PRECEDENCE) == len(set(PRECEDENCE)) == len(R)
+    # IC-11 1.2.0 (WP-THERM-12) adds `direction_not_offered`, which only a turn-up instruction can
+    # carry; the controller admits reductions only, so its precedence covers every other reason.
+    assert len(PRECEDENCE) == len(set(PRECEDENCE))
+    assert set(R) - set(PRECEDENCE) == {R.DIRECTION_NOT_OFFERED}
 
 
 def test_the_detail_names_every_reason_that_applied() -> None:

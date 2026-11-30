@@ -1,5 +1,5 @@
 """WP-THERM-03 ``thermal_plant_model``: a clean-room cooling-plant model with IT-safety limits
-(spec A4-01 to A4-03), producing usable flex as an IC-11 v1.1.0 surface.
+(spec A4-01 to A4-03), producing usable flex as an IC-11 surface (1.2.0 since WP-THERM-12).
 
 Clean room (ADR-D7 option (c); WP-THERM-01 no-go): no ThermaFlex code, document or parameter is
 used or asked for. Every figure is a site figure with IC-4 evidence, a cited public figure, or
@@ -18,6 +18,12 @@ Modules: `comfort_cost` (the comfort/cost mode seam and the clean-room reference
 `safety_filter` (the run-time filter that is the controller's only safety argument), `controller`
 (`DcController`: admission of IC-11 instructions, the minute, mode transitions). Decisions
 D205 to D209 (docs/decisions.md).
+
+WP-THERM-12 ``thermal_flex_turn_up`` (spec B2-04, IC-11 1.2.0): demand increase (pre-cooling).
+Modules: `turn_up` (the turn-up certificate, the mirror of D169, and the IC-11 1.2.0
+`ThermalTurnUpAvailability` with its payback bracket, evidence class modelled) and `admission`
+(the live refusal of a pre-cool that would take the measured point outside the binding limits).
+Decisions D-NEW-THERM12-1 to -7 (docs/decisions.md; numbered at merge).
 """
 
 from __future__ import annotations

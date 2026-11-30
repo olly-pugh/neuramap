@@ -50,7 +50,8 @@ annotated, on the commit that completes WP-THERM-12 on branch `neura/wp-therm12`
 - **`ResponseReason.DIRECTION_NOT_OFFERED`** (D-NEW-THERM12-3). An acknowledgement that carries it
   must be labelled 1.2.0 (down-level rule), and a turn-up is acknowledged only at 1.2.0.
 - **Readers:** `bind_turn_up`, `query_turn_up`, `query_turn_up_at`, `deliverable_turn_up_kw`,
-  `check_turn_up_instruction` (the same codes and whole-event rule as `check_instruction`),
+  `check_turn_up_instruction` (the same codes and whole-event rule as `check_instruction`; it
+  returns a `TurnUpCheck`, so `InstructionCheck` keeps its 1.1.0 answer type, D-NEW-THERM12-6),
   `direction_of`, `turn_up_ref`, `flex_instruction_ref`, and for a chained pre-cool and reduction
   `check_pair`, `chained_rebound` and `net_energy_kwh` (D-NEW-THERM12-2).
   `verify_acknowledgement` and `accepted_kw` accept either instruction; the reduction path is

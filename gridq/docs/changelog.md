@@ -6,7 +6,7 @@ All meaningful changes to this project. Newest first. Dates are ISO (YYYY-MM-DD)
 ## 2026-11-30 — WP-THERM-12: thermal-flex contract, demand increase (pre-cooling), IC-11 1.2.0
 
 - **IC-11 1.2.0** (`gridq.contracts.thermal_flex`; roadmap NEW-IC-11-TURNUP, B2-04; D-NEW-THERM12-1
-  to -5, numbered at merge) releases `thermal_flex_turn_up`.
+  to -7, numbered at merge) releases `thermal_flex_turn_up`.
   - Two companion payloads exist only at 1.2.0: `ThermalTurnUpAvailability` (a turn-up curve per
     cell, bound to its reduction surface by content hash) and `TurnUpInstruction` (`direction:
     "increase"`, and `buys`, the reduction it is bought for).
@@ -34,7 +34,13 @@ All meaningful changes to this project. Newest first. Dates are ISO (YYYY-MM-DD)
     limit and inside its payback bracket against an independent Euler oracle on seven path kinds, and
     first law closes. Admission agrees with the contract at rest, refuses cold measured states, and
     is sound on what it admits.
-  - `tests/thermal/test_thermal_turn_up_mutations.py`: six guard mutants.
+  - `tests/thermal/test_thermal_turn_up_mutations.py`: eight guard mutants.
+- **Merged with `neura/gridq` (WP-THERM-05 and four others; D-NEW-THERM12-6, -7).** THERM-05's
+  controller and safety filter are unchanged: `InstructionCheck.answer` keeps its 1.1.0 type and the
+  increase check returns its own `TurnUpCheck`; admission uses the controller's two-minute
+  `STALE_AFTER`. A new test proves acceptance (4) on the inlet itself (raised binding floor, widened
+  loop band, oracle-confirmed both ways), with inlet and staleness mutants. THERM-05's asks (a
+  late-receipt reason, a revocation message) go to IC-11 1.3.0 with WP-THERM-07.
 - **Not built (recorded in D-NEW-THERM12-5):** starting extra chillers for a turn-up (`stage_up`), and
   the turn-up band edges, which would move the reduction surface.
 - **Person-only asks, unchanged:** the ASHRAE TC9.9 figures still need checking against the standard;
