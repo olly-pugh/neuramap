@@ -27,10 +27,17 @@ from gridq.thermal.controller import ObjectiveMode
 MIN = timedelta(minutes=1)
 T0 = datetime(2027, 5, 12, 0, 0, tzinfo=UTC)
 #: sha256 of the reference policy's command trajectory over the pinned SYNTHETIC day (both
-#: variants), pinned once from this code; never re-pinned.
+#: variants), pinned once from this code; never re-pinned for a change of behaviour.
+#: RE-MINTED once at WP-PLAT-01 (D-NEW-PLAT01-4), for platform independence, not behaviour: the
+#: first pins (base 6fba0f68...97beece1, tight b1f627df...6567c5772) were minted on arm64, where
+#: numpy fuses ``rng.uniform``'s ``lo + (hi - lo) * u`` into one multiply-add, so about 2 % of the
+#: driver draws differed by 1 ULP from x86-64 and the hash with them. The harness now draws with
+#: explicit two-step arithmetic (``_thermal_harness._uniform``); the new base pin is bit for bit
+#: the hash GitHub's x86-64 runner computed from the unchanged code (CI run 46411727727). Running
+#: units are identical in every minute; only extraction's last bits moved.
 GOLDEN = {
-    "base": "sha256:6fba0f68c5e3bf3c1804701539c13c916ca6bfd6f44dad63288c302c97beece1",
-    "tight": "sha256:b1f627dfca6d4f3009ee354101be55c94a69f614d056b62e5692a446567c5772",
+    "base": "sha256:5794c11a4790b904f5d03ade5abc3c78bfa2dbe27e4b7a7efa27678597d5ec95",
+    "tight": "sha256:b3bc21b9d1eccf57ec4ab48de9d9a1b708778455cfe8e0f22fc1f558baa6e26b",
 }
 
 

@@ -361,36 +361,41 @@ def load_ic14(name: str) -> dict[str, Any]:
 #: IC-11 1.2.0 fixtures (WP-THERM-12): demand increase, produced by the thermal plant model from
 #: its SYNTHETIC fixture plant (``_ic11_v120_fixtures.py``). Their own folder, so no earlier glob
 #: or golden table changes.
+#: RE-MINTED at WP-PLAT-01 (D-NEW-PLAT01-4): the first mint stood on Apple arm64 libm's cos, which
+#: is 1 ULP off the correctly rounded value at 799 of the fixture year's seasonal angles, so the
+#: drivers' bytes, and every hash over them, differed on GitHub's Linux runner. The fixture now uses
+#: correctly rounded trig (``_thermal_fixture._cr_trig``). Only hash fields moved (input_hash,
+#: availability_hash, turn_up_hash, instruction_hash); every figure in every file is byte-identical.
 FIXTURES_IC11_V120 = FIXTURES / "ic11_v120"
 IC11_V120_FIXTURES = sorted(FIXTURES_IC11_V120.glob("ic11_*.synthetic.json"))
 
 GOLDEN_HASHES_IC11_V120: dict[str, str] = {
     "ic11_ack_direction_not_offered.synthetic.json": (
-        "sha256:ab2a8a80609433ddbf734f79c3221bce754feb6d46ed04019a6ab30228e39451"
+        "sha256:1ccc71cce9ac17e96105928e7705e046983ac10ae19663fa2a35a8411267e707"
     ),
     "ic11_ack_turn_up_accepted.synthetic.json": (
-        "sha256:3d274e9f6747f74b15493dc7277fd27bcb80eb22bc1f79f4aa4ffb897919cdb4"
+        "sha256:ad8cd4fbaee10b1ecce3eb15fef241a5f792ec656990da19b0404b31c2de92b9"
     ),
     "ic11_instruction_bought_reduction.synthetic.json": (
-        "sha256:35f9c33426f7f2c4b4fed46c9350aab83d999c87790bd7b0b78b67da6e9e6fd3"
+        "sha256:ae7fc38b42e7ddbfac3d844a40525f263d5f15eae0ef29c28a7d19149e8866b3"
     ),
     "ic11_surface_plant_model_base.synthetic.json": (
-        "sha256:7a89f852f0dc2f5bbbbe16a3bd5bc64ba57eac7f7368fbbffa481de644f23863"
+        "sha256:d856b84aad1ab9ba3620e6228602346bd72879877ec8d6c4ac8d705128b7e3c0"
     ),
     "ic11_surface_plant_model_tight.synthetic.json": (
-        "sha256:c31edd3382ddee5105eecfedfab4f040ee0c5d81cc44dbc935eedcff3e9618ff"
+        "sha256:c3a435c11f7ea4493c98f95eef28ff1318d68f80d1d64989366fa1a36ace56b6"
     ),
     "ic11_turn_up_instruction_pre_cool.synthetic.json": (
-        "sha256:dbcbdef1192cf8e933b4422b151369add7967c225f82dc3b72d1e725a50db369"
+        "sha256:0d2d00dbba43a39dbf77c9893bbf1b0c98753a1fa59d66fbbfe32f703fe2dedd"
     ),
     "ic11_turn_up_instruction_tight.synthetic.json": (
-        "sha256:90043280c4fcce43354e69a27df81547b478d619b547307542442ee4beef5bb2"
+        "sha256:573ee6ff52956ece62e7c5351fa8dfd53c6403c41003d1b324c2e8a689c1ab0b"
     ),
     "ic11_turn_up_no_capability_tight.synthetic.json": (
-        "sha256:0378ff121deac9e674d0e2ef0a8579aaf631c0240e65d75adb9e6704a5d1f8bd"
+        "sha256:02c23f117a884338a51183db9a95ea87f23ae8ec10d3dcd9764fa3e5c737b7e2"
     ),
     "ic11_turn_up_plant_model_base.synthetic.json": (
-        "sha256:eaa0435298caf53bfc9d2195ecd35834690760ce3c31124046a12fd5ff9e0912"
+        "sha256:074b5e7407c8f761f54897de0dfb4f7d20bcddbe27aea5da37814079984442c4"
     ),
 }
 

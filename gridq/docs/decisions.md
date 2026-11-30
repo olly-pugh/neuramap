@@ -75,6 +75,41 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
 - **Alternatives considered.** Turning protection on now (blocks the integrator's direct pushes unannounced).
 - **Consequences.** Until protection is on, a red `ci-gate` warns but does not stop a direct push.
 
+### D-NEW-PLAT01-4 — Thermal pins made platform-independent, and re-minted once
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-PLAT-01). Executed for Olly.
+  It is not the owner's own words. Placeholder number, renumbered at merge.
+- **Context.** The first GitHub run (CI 46411727727, ubuntu-latest x86-64) failed two pins that pass on
+  the arm64 Mac where they were minted: the IC-11 1.2.0 surface fixtures (WP-THERM-12) and the reference-
+  policy trajectory (WP-THERM-05). A diagnostic run (46415706469) compared every intermediate with the Mac:
+  - **libm `cos`.** On the fixture year's 17,664 seasonal angles Apple's libm is 1 ULP off the correctly
+    rounded value at 799; glibc matches it at those angles. That moved the drivers' temperature bytes, so
+    the surface's `input_hash` and every hash bound to it. Every rendered figure was identical.
+  - **Fused multiply-add.** numpy's `Generator.uniform` computes `lo + (hi - lo) * u` in C; on arm64 the
+    compiler fuses it, so about 2 % of draws (449 of 20,000 measured) round differently from x86-64. That
+    moved 30 of 1,440 minutes' extraction by 1 ULP (running units identical) and the trajectory hash.
+- **Decision.**
+  - (a) The fixture's trig is correctly rounded in pure `decimal` arithmetic (`_thermal_fixture._cr_trig`,
+    50 digits; 50 and 90 digits agree on every angle), the same on every platform. The harness draws
+    `lo + (hi - lo) * u` in Python floats (`_thermal_harness._uniform`), the same on every platform.
+  - (b) The pins are re-minted once, to the values this platform-free code gives. The base trajectory pin is
+    `sha256:5794c11a...d5ec95`, the hash x86-64 computed from the unchanged code in run 46411727727, now
+    reproduced bit for bit on the Mac: a cross-check of the diagnosis. Old values are kept beside the new
+    ones in `test_thermal_controller_comfort_cost.py` and `_contracts_support.py`.
+  - (c) Only hash fields move in the nine IC-11 1.2.0 fixtures (`input_hash`, `availability_hash`,
+    `turn_up_hash`, `instruction_hash`) and in their golden content hashes; every figure is byte-identical,
+    and the 1.2.0 schemas and their archive pins are untouched.
+- **Reason.** A pin that only one machine can pass is not a gate: CI is Linux and so is the Dockerfile, and
+  a pin over exact floats must rest on arithmetic every platform rounds the same way. The check is kept at
+  full strength (exact hashes), not loosened to a tolerance.
+- **Alternatives considered.** Committing Apple's cos values as data (keeps the old pins, but enshrines one
+  vendor's rounding error and adds a 140 KB table); per-platform pins (two truths); tolerance comparisons
+  (weaker than the exact pin the packages chose); pinning the Linux values without changing the code (the Mac
+  would then fail).
+- **Consequences.** A future pin over floats from transcendental functions or from numpy's compiled random
+  distributions needs the same care; the nightly and the PR gate on Linux will show it at once.
+
 ### D246 — Where the 1.2.0 tag sits, and what 1.2.0 leaves for the next IC-11 minor
 
 - **Date:** 2026-11-30
