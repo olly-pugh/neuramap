@@ -65,7 +65,9 @@ readings are negatives where the site does not clear its costs; only the measure
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Final
+
+from gridq.schemas.revenue_tiers import RevenueTierLedger, composition_tag
 
 #: Where the capacity-vs-economic question was actually measured. Cited, never paraphrased into
 #: numbers here: §§1-2 hold the per-site measured charge headroom, §7 the cashflow cause of the
@@ -282,7 +284,9 @@ def unevidenced_return_disclosure(result: Any, sizing_grid: Any) -> Disclosure |
     )
 
 
-def candidate_revenue_disclosure(result: Any, sizing_grid: Any) -> Disclosure | None:
+def candidate_revenue_disclosure(
+    result: Any, sizing_grid: Any, tiers: RevenueTierLedger | None = None
+) -> Disclosure | None:
     """State what the best evaluated candidate MEASURED on a run that specified no system.
 
     A no-spec pack reports no candidate, so every stream on its top-level record reads ``0.00``. Up
@@ -311,6 +315,9 @@ def candidate_revenue_disclosure(result: Any, sizing_grid: Any) -> Disclosure | 
       point carries a figure the disclosure does not fire — there is nothing measured to state, and
       saying so is `unevidenced_return_disclosure`'s job, not this one's.
     - It does **not** cap the band. It is evidence the record now carries, not a weakness in it.
+    - **Every pound carries its tier** (WP-UW-05): each £ of revenue is followed by its tag from
+      ``tiers`` (the record's ledger; a ``not_assessed`` one when none is passed), and the floor
+      total by the composition of the candidate's floor streams.
     """
     if sizing_grid is None or _selected_a_system(result):
         return None
@@ -322,7 +329,9 @@ def candidate_revenue_disclosure(result: Any, sizing_grid: Any) -> Disclosure | 
     if not measured:
         return None
     best = max(measured, key=lambda p: (p.annual_revenue_gbp, -p.power_kw, -p.duration_hours))
-    floor = best.annual_revenue_gbp
+    floor_revenue = best.annual_revenue_gbp
+    ledger = tiers if tiers is not None else RevenueTierLedger.not_assessed(result, _NO_LEDGER)
+    floor_tag = _candidate_floor_tag(best, ledger)
     opex = getattr(best, "annual_operating_cost_gbp", None)
     dispatch_cost = getattr(best, "annual_dispatch_cost_gbp", None)
     return Disclosure(
@@ -333,10 +342,10 @@ def candidate_revenue_disclosure(result: Any, sizing_grid: Any) -> Disclosure | 
             "because the dispatch earned nothing. The persisted sizing grid carries the "
             f"per-candidate figures. Measured on the full series, the best of {len(measured)} "
             f"confirmed candidate(s) is {best.power_kw:g} kW x {best.duration_hours:g} h, with a "
-            f"PRICED-FLOOR revenue of £{floor:,.2f}/yr"
-            + _cost_clause(floor, opex, dispatch_cost)
+            f"PRICED-FLOOR revenue of £{floor_revenue:,.2f} {floor_tag}/yr"
+            + _cost_clause(floor_revenue, opex, dispatch_cost, floor_tag)
             + ". "
-            + _floor_breakdown(best)
+            + _floor_breakdown(best, ledger)
             + " This site therefore does not earn nothing; read the verdict as an economic result "
             "about the best size the search could find, which is a stronger and more checkable "
             "statement than an absence."
@@ -344,7 +353,24 @@ def candidate_revenue_disclosure(result: Any, sizing_grid: Any) -> Disclosure | 
     )
 
 
-def _cost_clause(floor: float, opex: float | None, dispatch_cost: float | None) -> str:
+def _candidate_floor_tag(point: Any, ledger: RevenueTierLedger) -> str:
+    """The composition tag of a candidate's floor: its in-floor streams, tiered."""
+    return composition_tag(
+        (ledger.assign(s.stream, s.firmness), s.annual_revenue_gbp)
+        for s in (getattr(point, "revenue_streams", ()) or ())
+        if s.in_priced_floor
+    )
+
+
+#: Why a disclosure built without the record's ledger tags every pound conditional.
+_NO_LEDGER: Final = (
+    "the disclosure was built without the record's tier ledger, so no evidence was assessed"
+)
+
+
+def _cost_clause(
+    floor_revenue: float, opex: float | None, dispatch_cost: float | None, floor_tag: str
+) -> str:
     """The recorded cost stack beside the floor, and the subtraction, or an honest silence.
 
     Both cost lines are reported because EBITDA nets both, and separately because `CashflowModel`
@@ -365,16 +391,16 @@ def _cost_clause(floor: float, opex: float | None, dispatch_cost: float | None) 
             "made here — an unrecorded cost line is not a cost of zero)"
         )
     total = opex + dispatch_cost
-    verdict = "COVERS" if floor > total else "does NOT cover"
+    verdict = "COVERS" if floor_revenue > total else "does NOT cover"
     return (
         f" against £{total:,.2f}/yr of recorded year-1 cost (£{opex:,.2f} operating + "
         f"£{dispatch_cost:,.2f} dispatch), which it {verdict}: "
-        f"£{floor:,.2f} - £{total:,.2f} = £{floor - total:,.2f}/yr before capex, debt service and "
-        "tax, none of which is in this comparison"
+        f"£{floor_revenue:,.2f} {floor_tag} - £{total:,.2f} = £{floor_revenue - total:,.2f}/yr "
+        "before capex, debt service and tax, none of which is in this comparison"
     )
 
 
-def _floor_breakdown(point: Any) -> str:
+def _floor_breakdown(point: Any, ledger: RevenueTierLedger) -> str:
     """The candidate's per-stream £, with the floor and the held-out streams stated apart.
 
     The split is read off the record's own ``in_priced_floor`` flag (stamped from
@@ -394,7 +420,10 @@ def _floor_breakdown(point: Any) -> str:
     held = [s for s in streams if not s.in_priced_floor]
     parts = [
         "Priced floor, per stream: "
-        + "; ".join(f"{s.stream} £{s.annual_revenue_gbp:,.2f}" for s in floor)
+        + "; ".join(
+            f"{s.stream} £{s.annual_revenue_gbp:,.2f} {ledger.tag(s.stream, s.firmness)}"
+            for s in floor
+        )
         + " (a floor stream at £0.00 was priced and the optimiser declined it — a measured result, "
         "not a missing input)."
         if floor
@@ -404,7 +433,8 @@ def _floor_breakdown(point: Any) -> str:
         parts.append(
             "Held OUT of the floor and excluded from every figure above: "
             + "; ".join(
-                f"{s.stream} (£{s.annual_revenue_gbp:,.2f}, {s.firmness}"
+                f"{s.stream} (£{s.annual_revenue_gbp:,.2f} "
+                f"{ledger.tag(s.stream, s.firmness)}, {s.firmness}"
                 + (f", gate {s.gate_status}" if s.gate_status else "")
                 + ")"
                 for s in held
@@ -420,6 +450,7 @@ def record_disclosures(
     sizing_grid: Any = None,
     *,
     recomputed_ask_count: int | None = None,
+    tiers: RevenueTierLedger | None = None,
 ) -> list[Disclosure]:
     """Every disclosure this record owes its reader, worst first.
 
@@ -439,7 +470,7 @@ def record_disclosures(
     # the question that one raises: having said which comparison the record cannot support, this
     # says which figures it CAN. Placing it later would leave the pack's strongest reading of a
     # no-spec run ("this site earns nothing") standing unanswered above it.
-    candidate_revenue = candidate_revenue_disclosure(result, sizing_grid)
+    candidate_revenue = candidate_revenue_disclosure(result, sizing_grid, tiers)
     if candidate_revenue is not None:
         out.append(candidate_revenue)
     out.extend(blocking_ask_disclosures(site))

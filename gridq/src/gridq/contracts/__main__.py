@@ -194,6 +194,20 @@ ARCHIVED: dict[str, str] = {
     "ic12_quote_record.v3.1.0.schema.json": (
         "55d36023d8b7b6da71dacffc0c0b3cc7166377660793457d209bebe5b5fdfad6"
     ),
+    # IC-12 3.2.0 (release ``gridq_chassis_v3``, WP-SIZE-02), superseded by the additive minor 3.3.0
+    # (WP-UW-05, D231 and D239: the revenue tier ledger on `QuoteRecord`). The
+    # hashes are those of the files at ``contracts/ic12-chassis/v3.2.0`` as released in this
+    # repository by WP-SIZE-02. The site file is the 3.0.0 and 3.1.0 file byte for byte, so its pin
+    # repeats.
+    "ic12_site_model.v3.2.0.schema.json": (
+        "0f2868cd9aaa996756f235b8dc9cf45b10f14a20c153a775a486513b266e844d"
+    ),
+    "ic12_optimisation_result.v3.2.0.schema.json": (
+        "b633d2d21cfeb68a940ccfb7f6af4c35327fba102f4f126810c958a5a63ce881"
+    ),
+    "ic12_quote_record.v3.2.0.schema.json": (
+        "ed85f2a2a487181c57700847e1db23ec8fa930efa5ec14b3eeeaf24f99446af7"
+    ),
     # IC-11 1.1.0 (WP-BO-06), superseded by the additive minor 1.2.0 (WP-THERM-12: demand
     # increase). The hashes are those of the files at ``contracts/ic11-thermal-flex/v1.1.0``.
     "ic11_thermal_flex_availability.v1.1.0.schema.json": (

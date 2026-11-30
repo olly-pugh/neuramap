@@ -116,6 +116,19 @@ from gridq.schemas.references import (
     EvidenceLink,
     EvidenceRef,
 )
+from gridq.schemas.revenue_tiers import (
+    TIER_LABELS,
+    TIER_ORDER,
+    RevenueTier,
+    RevenueTierLedger,
+    RevenueTierLine,
+    StreamTierBasis,
+    TierAssignment,
+    assign_tier,
+    composition_tag,
+    missing_evidence_id,
+    short_evidence_id,
+)
 from gridq.schemas.site import LoadDataSummary, PhysicalGateStatus, SiteModel
 from gridq.schemas.sizing import (
     SIZING_GRID_SCHEMA_VERSION,
@@ -284,4 +297,16 @@ __all__ = [
     "StatusHistoryEntry",
     "T0_UNDERWRITING_ACKNOWLEDGEMENT",
     "TelemetryEvent",
+    # three-tier revenue classification (WP-UW-05, IC-12 3.3.0)
+    "RevenueTier",
+    "RevenueTierLedger",
+    "RevenueTierLine",
+    "StreamTierBasis",
+    "TierAssignment",
+    "TIER_LABELS",
+    "TIER_ORDER",
+    "assign_tier",
+    "composition_tag",
+    "missing_evidence_id",
+    "short_evidence_id",
 ]

@@ -40,6 +40,78 @@ All meaningful changes to this project. Newest first. Dates are ISO (YYYY-MM-DD)
 - **Person-only asks, unchanged:** the ASHRAE TC9.9 figures still need checking against the standard;
   no real plant data, BMS telemetry or standing-loss coefficient is held, so the payback is modelled.
 
+## 2026-11-30 — WP-UW-05: three-tier revenue classification (`revenue_tier_classifier`, IC-12 3.3.0)
+
+- **Ported to NeuraMap** from NeuraEnergy/uk `8ba8801` (`roadmap/wp-uw05-tiers`, built on `71a3a49`),
+  where it was released as IC-12 3.2.0. WP-SIZE-02 holds 3.2.0 here, so the ledger is **IC-12 3.3.0**,
+  an additive minor of 3.2.0 whose quote schema carries both the constraint-library stamp and the tier
+  ledger; the three `v3.2.0` files are archived and pinned (D239). Tag
+  `contracts/ic12-chassis/v3.3.0`.
+
+- **Release `revenue_tier_classifier` 1.0.0** (`gridq.underwriting.tiers`, in the
+  `underwriting_basis_v1` plug-in; spec A6-03). Every pound on a result is tagged firm/contracted,
+  evidence-supported or conditional, with its evidence ids: IC-4 content hashes when held,
+  `missing:<STREAM>/<gap>` when not. A market stream takes the gate verdict (firm/contracted only on
+  a relied-on contract, service agreement or connection agreement); a bill-side stream needs its rate
+  and its metered consumption; a figure outside the priced floor is conditional whatever the evidence.
+  A label only: no pound, firmness or identity moves (D230 to D235).
+- **IC-12 3.2.0 → 3.3.0, additive.** `QuoteRecord.revenue_tiers` (`RevenueTierLedger`), checked to tag
+  exactly the result's figures. `SiteModel` and `OptimisationResult` are byte-identical to 3.2.0; the
+  three `v3.2.0` files are archived and pinned by SHA-256 (`__main__.ARCHIVED`, `TAGGED_IC12_V3_2_0`)
+  (D231, D239).
+- **CORE runs** carry a `not_assessed` ledger (every pound conditional on
+  `missing:<STREAM>/evidence_not_assessed`); a record from before 3.3.0, or one whose ledger does not
+  tag its own result, renders the same way (D232).
+- **Every renderer tags every revenue figure**: memo, proposal, HTML report (incl. charts), consulting
+  report, the app's run screens, illustrative-upside screen and status bar, and the pre-diligence
+  portfolio study packs; each pack gains a "Revenue by tier" register. Engine prose is kept verbatim and
+  followed by the tiers of the figures it restates (D236, D237). The forecast floor note in
+  `app/demo.py` and `optimisation/engine.py` no longer restates the WHOLESALE_P415 pound (its tier is
+  on the stream row).
+- **Acceptance tests:** `tests/test_revenue_tier_classifier.py` (classifier, DNO flex conditional until
+  contracted) and `tests/test_revenue_tiers_every_renderer.py` (an AST scan of every renderer plus a
+  byte check of every artefact; D238). Two output-test fixtures that swap a record's result now
+  drop its ledger; the sizing-grid tests read the measured floor with its tier tag before "/yr".
+- **Provenance claim:** the per-tier subtotals (register and total tags) are a render-time sum, so
+  `RECOMPUTED_AT_RENDER` names them (`viewmodel._revenue_tiers`, `composition_tag`). The B001
+  citation of the lender-terms call site moved to `quotes/pipeline.py:579` (findings register triage
+  and finance evidence).
+## 2026-11-30 — WP-SIZE-03: enforced stacking exclusivity (`stacking_rules_table`) on `underwriting_basis_v1`
+
+- **New `gridq.underwriting.stacking_table`** releases `stacking_rules_table` 1.0.0 (spec A5-03, §7.6;
+  D222 to D224 and D229, renumbered at merge): Elexon's FMR-RSR "Revenue Stacking Requirements" v3.0 Tables 3
+  to 5 (jumping, splitting, co-delivery), transcribed cell by cell for the 14 sub-markets GridQ's sales map to,
+  with NESO's DFS Stacking List v.2 overlays (DFS × CM loosened from a blank; DFS × DSO-service co-delivery
+  tightened to same-direction only, so DFS × local flex may only take turns). Every rule cites a `SourceQuote`
+  (URL, version, clause; retrieved 2026-11-27) and every source document's retrieval is hashed; re-fetched
+  2026-11-30, all six byte-identical, and an independent re-parse of FMR Tables 3 to 5 agrees cell by cell.
+  Silence is not permission.
+  The table hash is on `UnderwritingBasis` (`stacking_table_version`, `stacking_table_hash`), so in
+  `input_hash`. `RULE_TABLE_HASH` is unchanged.
+- **New `gridq.underwriting.stacking`** (D225, D226, D228): the allocator turns the table into
+  per-candidate dispatch constraints (stacking holds up and down for BM and DC/DM/DR, outside the windows of
+  any sale they may only take turns with; a DFS sale bar all year when the basis does not admit DFS or a
+  held sale is exclusive with it, and in the award windows otherwise; a wholesale export bar in local-flex
+  award windows), the `StackingEnforcer` the engine owns, and
+  `audit_schedule`, an independent half-hourly oracle for "no MW sold twice".
+- **Constraint library 1.2.0** (minor, on WP-SIZE-11's 1.1.0, which is unedited): `commitment_stacking_hold` (holds summed into the up reserve row and a
+  new `availability_reserve_aggregate_down`, subordinate to contracts, a cut warned) and `commitment_sale_bar`
+  (`sale_bar_mask`). `milp_solver` reads the bars in two guarded places (the DFS price and the export bound);
+  with no such descriptor every model is byte-identical, so the study basis and every default run are unchanged.
+- **`UnderwritingEngine` post-pass** (D227): D100's whole-stream demotion is retired. Each priced BM
+  or DC/DM/DR stream is scaled to the calendar-weighted share of its claim the dispatch held at the selected
+  power, with the arithmetic on the stream; it fails closed when the dispatch was not built with the
+  allocation. The basis note drops the D100 sentence and the DFS KNOWN LIMITATION. Plug-in 1.1.0.
+- **Tests:** `tests/test_stacking_exclusivity.py` (new, 43; a real 7-day January MILP on a SYNTHETIC site with a
+  SYNTHETIC award and SYNTHETIC BM evidence, audited per half-hour, plus mutation tests: a compiler without the
+  hold rows or the down row, a solver ignoring sale bars, an allocator ranking BM above the award, and
+  single-half-hour schedule edits are each caught), `tests/test_underwriting_basis_v1.py` (D100 tests replaced
+  by three stacking post-pass tests), `tests/test_constraint_library.py` (version pin 1.2.0),
+  `tests/test_conditional_compute.py` (its release test pins 1.1.0's hash as released).
+- **Asks (person-only):** Piclo's platform terms; the ENA Primacy Rules and the ENA-hosted agreement (HTTP 403);
+  each local-flex award's product and direction (DNO); confirmation FMR-RSR v3.0 is current (Elexon); the DSO
+  position on wholesale trading inside an award window (a blank cell).
+
 ## 2026-11-27 — WP-SIZE-11: compute envelopes as conditional resources (`constraint_library.compute`)
 
 - **Releases `conditional_compute_resource`** (spec B8-03: envelopes enter A5/B2 "as conditional

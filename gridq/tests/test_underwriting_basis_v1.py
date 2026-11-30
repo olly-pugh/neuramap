@@ -33,6 +33,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from tests._milp_support import synthetic_local_flex_award
 from tests.test_all_streams_study_basis import all_streams
 
 import gridq.extensions as ext
@@ -68,7 +69,11 @@ from gridq.schemas import (
 from gridq.schemas.study import basis_class_problems
 from gridq.underwriting import __version__ as UW_VERSION
 from gridq.underwriting.basis import BASIS_ID, SYNTHETIC_LABEL, UnderwritingBasis
-from gridq.underwriting.engine import D57_BUDGET_NOTE_PREFIX, UnderwritingEngine
+from gridq.underwriting.engine import (
+    D57_BUDGET_NOTE_PREFIX,
+    STACKING_NOTE_PREFIX,
+    UnderwritingEngine,
+)
 from gridq.underwriting.gate import (
     DEFAULT_NOTES_DELIMITER,
     StreamVerdict,
@@ -84,6 +89,7 @@ from gridq.underwriting.rules import (
     rule_table_document,
 )
 from gridq.underwriting.sources import SOURCES
+from gridq.underwriting.stacking_table import STACKING_TABLE_HASH
 from gridq.value_stack import gb_streams
 from gridq.value_stack.interface import GateResult, GateStatus
 from gridq.value_stack.registry import default_registry
@@ -569,9 +575,13 @@ _PRICES: dict[MarketStream, tuple[float, Firmness]] = {
 class _PricedStub(BaselineEngine):
     """A `BaselineEngine` that reports the ``priced`` streams in the floor, as an engine might.
 
-    It ignores the gated registry on purpose: it stands for an inner engine that did not read the
-    gates, so these tests pin the post-pass guard alone. No MILP is solved (seconds, not minutes).
-    ``notes`` names the streams that carry the D57 shared-budget note.
+    It prices the floor without reading the gates on purpose: it stands for an inner engine that
+    did not read them, so these tests pin the post-pass guard alone. No MILP is solved (seconds,
+    not minutes). ``notes`` names the streams that carry the D57 shared-budget note.
+
+    ``reads_seam`` (WP-SIZE-03): like every production solver, it resolves the registry's dispatch
+    constraints at its selected power, which is how the stacking allocation is handed out. Turned
+    off, it stands for an engine that never built its dispatch from the gated seam.
     """
 
     def __init__(
@@ -579,13 +589,26 @@ class _PricedStub(BaselineEngine):
         registry: object,
         priced: tuple[MarketStream, ...] = (BM, CM, ARB),
         notes: tuple[MarketStream, ...] = (),
+        reads_seam: bool = True,
     ) -> None:
         self.registry_seen = registry
         self._priced = priced
         self._notes = notes
+        self._reads_seam = reads_seam
+        self.constraints_seen: list[Any] = []
 
     def solve(self, request: OptimisationRequest) -> OptimisationResult:
         base = super().solve(request)
+        if self._reads_seam:
+            from gridq.dispatch import dispatch_constraints_for
+
+            self.constraints_seen = dispatch_constraints_for(
+                list(MarketStream),
+                request.site_model,
+                load_assumptions(request.assumption_version),
+                registry=self.registry_seen,  # type: ignore[arg-type]
+                candidate_power_kw=base.selected_power_kw,
+            )
         floor = [
             ValueStreamResult(
                 stream=sid,
@@ -670,11 +693,12 @@ def test_admitted_streams_are_stamped_with_the_evidence_they_rest_on(
     make_site: Callable[..., SiteModel], lib: AssumptionLibrary
 ) -> None:
     objs = bm_evidence()
-    site = with_refs(_site_mw(make_site, 4.0), objs)
+    site = with_refs(consented_bm_site(_site_mw(make_site, 4.0)), objs)
     eng = _engine(objs)
     result = eng.solve(eng.build_optimisation_request(site, lib))
     bm = _find(result.value_streams, BM)
     assert bm is not None and bm.firmness is Firmness.CONTRACTED
+    assert bm.warnings[0].startswith(STACKING_NOTE_PREFIX)
     links = result.evidence_refs or ()
     assert {link.evidence.evidence_hash for link in links if link.supports == BM.value} == {
         o.content_hash() for o in objs
@@ -684,43 +708,67 @@ def test_admitted_streams_are_stamped_with_the_evidence_they_rest_on(
     assert hash_json(again.model_dump(mode="json")) == hash_json(result.model_dump(mode="json"))
 
 
-@pytest.mark.parametrize(
-    ("notes", "demoted"),
-    [
-        ((BM,), {BM}),
-        ((BM, FLEX), {BM, FLEX}),
-        ((), {BM, FLEX}),  # no recognisable note: fails closed (D100)
-    ],
-    ids=["bm_cut", "both_cut", "no_note_fails_closed"],
-)
-def test_shared_power_budget_is_held_out_of_the_floor(
-    notes: tuple[MarketStream, ...],
-    demoted: set[MarketStream],
-    make_site: Callable[..., SiteModel],
-    lib: AssumptionLibrary,
-) -> None:
-    objs = _all_evidence()
-    site = with_refs(_site_mw(make_site, 4.0), objs)
-    eng = _engine(objs, priced=(BM, FLEX, ARB), notes=notes)
-    result = eng.solve(eng.build_optimisation_request(site, lib))
-    priced = {v.stream for v in result.value_streams if is_priced_floor(v)}
-    assert ARB in priced
-    for sid in (BM, FLEX):
-        assert (sid not in priced) is (sid in demoted)
-    for sid in demoted:
-        v = _find([*result.value_streams, *result.gated_upside], sid)
-        assert v is not None and "WP-SIZE-03" in (v.unlock_condition or "")
-
-
-def test_one_budget_sharing_stream_is_not_held_for_the_budget(
+def test_held_sales_are_priced_on_the_mw_the_dispatch_held(
     make_site: Callable[..., SiteModel], lib: AssumptionLibrary
 ) -> None:
-    objs = bm_evidence()  # local flex unevidenced, so only BM is in the floor
-    site = with_refs(_site_mw(make_site, 4.0), objs)
+    """WP-SIZE-03 replaces D100's whole-stream demotion: BM keeps the floor, scaled to its hold."""
+    objs = _all_evidence()
+    awarded = consented_bm_site(_site_mw(make_site, 4.0)).model_copy(
+        update={"local_flex_awards": [synthetic_local_flex_award()]}
+    )
+    site = with_refs(awarded, objs)
     eng = _engine(objs, priced=(BM, FLEX, ARB), notes=(BM,))
     result = eng.solve(eng.build_optimisation_request(site, lib))
+    priced = {v.stream for v in result.value_streams if is_priced_floor(v)}
+    assert {BM, FLEX, ARB} <= priced
     bm = _find(result.value_streams, BM)
-    assert bm is not None and is_priced_floor(bm)
+    assert bm is not None
+    alloc = eng.stacking.handed_out(site.site_id, result.selected_power_kw)
+    assert alloc is not None
+    share = alloc.streams[BM]
+    # SYNTHETIC award: Dec-Feb 17:00-19:00 every day, a jump-only pair with BM, so BM holds
+    # nothing there and holds the envelope everywhere else (gb_v0_1 has no parasitic draw).
+    assert set(share.held_kw.values()) == {0.0, share.claim_kw}
+    assert set(share.blocked_by.values()) == {FLEX}
+    assert 0.97 < share.fraction < 1
+    assert bm.annual_revenue_gbp == round(_PRICES[BM][0] * share.fraction, 2)
+    assert bm.warnings[0].startswith(STACKING_NOTE_PREFIX)
+    # The D57 note the default valuation wrote survives, below the delimiter, superseded.
+    assert bm.warnings.index(DEFAULT_NOTES_DELIMITER) < next(
+        i for i, w in enumerate(bm.warnings) if w.startswith(D57_BUDGET_NOTE_PREFIX)
+    )
+    flex = _find(result.value_streams, FLEX)
+    assert flex is not None and flex.annual_revenue_gbp == _PRICES[FLEX][0]
+    assert any(w.startswith(STACKING_NOTE_PREFIX) for w in result.warnings)
+
+
+def test_a_dispatch_not_built_with_the_allocation_fails_closed(
+    make_site: Callable[..., SiteModel], lib: AssumptionLibrary
+) -> None:
+    """The post-pass prices only what it can show was held: no allocation handed out, no floor."""
+    objs = bm_evidence()
+    site = with_refs(consented_bm_site(_site_mw(make_site, 4.0)), objs)
+    eng = _engine(objs, priced=(BM, ARB), reads_seam=False)
+    result = eng.solve(eng.build_optimisation_request(site, lib))
+    priced = {v.stream for v in result.value_streams if is_priced_floor(v)}
+    assert BM not in priced and ARB in priced
+    bm = _find([*result.value_streams, *result.gated_upside], BM)
+    assert bm is not None and bm.firmness is Firmness.CONDITIONAL
+    assert "WP-SIZE-03" in (bm.unlock_condition or "")
+    assert bm.annual_revenue_gbp == _PRICES[BM][0]  # shown as upside, never as floor
+
+
+def test_a_priced_sale_the_allocation_claims_nothing_for_fails_closed(
+    make_site: Callable[..., SiteModel], lib: AssumptionLibrary
+) -> None:
+    """Evidence admits BM but no consented rate exists: the valuation and allocator disagree."""
+    objs = bm_evidence()
+    site = with_refs(_site_mw(make_site, 4.0), objs)
+    eng = _engine(objs, priced=(BM, ARB))
+    result = eng.solve(eng.build_optimisation_request(site, lib))
+    bm = _find([*result.value_streams, *result.gated_upside], BM)
+    assert bm is not None and not is_priced_floor(bm)
+    assert "claims no MW" in bm.warnings[0]
 
 
 def test_building_the_engine_registers_the_plugin_once() -> None:
@@ -833,7 +881,9 @@ def test_the_label_meets_the_renderer_contract() -> None:
         assert b.note().startswith(f"{label}. ")
     assert SYNTHETIC_LABEL in basis().note()
     assert SYNTHETIC_LABEL not in basis("registered_only").note()
-    assert "WP-SIZE-03" in basis().note()
+    note = basis().note()
+    assert "WP-SIZE-03" not in note and "KNOWN LIMITATION" not in note
+    assert STACKING_TABLE_HASH in note and "no MW is sold twice" in note
 
 
 def test_a_fresh_process_without_the_plugin_still_renders_the_banner() -> None:

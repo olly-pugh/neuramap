@@ -1735,6 +1735,18 @@ class MilpDispatchSolver:
             )
             warnings.extend(dfs_rate_notes)
             dfs_price[dfs_mask] = dfs_rate
+        # WP-SIZE-03 (D226): a stacking allocator may BAR the DFS sale (the rules make it
+        # exclusive with a sale the unit holds, or the basis excludes DFS at GBP 0). A barred
+        # half-hour pays no DFS price, so the dispatch is never shaped by a sale the result cannot
+        # book. ``None`` (no bar on the seam, every default run) leaves the array untouched.
+        dfs_bar = _cl.commitments.sale_bar_mask(problem.constraints, MarketStream.DFS, timestamps)
+        if dfs_bar is not None and bool((dfs_bar & dfs_mask).any()):
+            warnings.append(
+                f"DFS SALE BARRED in {int((dfs_bar & dfs_mask).sum())} of {int(dfs_mask.sum())} "
+                "called half-hour(s) by a stacking-rule sale bar (WP-SIZE-03): the DFS price is "
+                "zero there, so the dispatch does not chase a sale the basis cannot book."
+            )
+            dfs_price[dfs_bar] = 0.0
         price = energy_price + duos + levy_rate + windowed_levy + dfs_price
         # The charge-side price differs from `price` only on half-hours the stack does not price
         # (None everywhere else, so every fully-priced stack builds the identical model).
@@ -1905,8 +1917,21 @@ class MilpDispatchSolver:
                     "'export does not pay here'."
                 )
             )
+            # WP-SIZE-03: a stacking-rule sale bar on wholesale fixes export at zero in its windows
+            # (a sale the rules do not let the unit split with one it holds there). No bar, the
+            # scalar bound, so every model without one is unchanged.
+            export_upper: Any = export_cap
+            wm_bar = _cl.commitments.sale_bar_mask(
+                problem.constraints, MarketStream.WHOLESALE_P415, timestamps
+            )
+            if wm_bar is not None and bool(wm_bar.any()):
+                export_upper = xr.DataArray(np.where(wm_bar, 0.0, export_cap), coords=[coords])
+                warnings.append(
+                    f"WHOLESALE EXPORT BARRED in {int(wm_bar.sum())} half-hour(s) by a "
+                    "stacking-rule sale bar (WP-SIZE-03): export is fixed at 0 kW there."
+                )
             export = model.add_variables(
-                lower=0.0, upper=export_cap, coords=[coords], name="export"
+                lower=0.0, upper=export_upper, coords=[coords], name="export"
             )
             export_flow = discharge + export
             # Shared inverter: BTM discharge (bounded ≤ load by discharge_ub) plus past-boundary

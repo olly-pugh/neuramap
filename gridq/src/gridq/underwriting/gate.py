@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Final, Literal
+from typing import TYPE_CHECKING, Final, Literal
 
 from gridq.assumptions import AssumptionLibrary
 from gridq.contracts.evidence import CONTRACT_VERSION as IC4_VERSION
@@ -36,6 +36,7 @@ from gridq.contracts.evidence import (
 )
 from gridq.schemas import (
     PRICED_FLOOR_FIRMNESS,
+    EvidenceLink,
     Firmness,
     MarketStream,
     SiteModel,
@@ -62,6 +63,9 @@ from gridq.value_stack.interface import (
     ValueStream,
 )
 from gridq.value_stack.registry import StreamRegistry, default_registry
+
+if TYPE_CHECKING:
+    from gridq.underwriting.stacking import StackingEnforcer
 
 __all__ = [
     "DEFAULT_NOTES_DELIMITER",
@@ -224,9 +228,19 @@ class UnderwritingGate:
         self, site: SiteModel
     ) -> tuple[tuple[EvidenceObject, ...], tuple[tuple[str, str], ...]]:
         """The referenced objects that may be assessed, and ``(supports, reason)`` per set-aside."""
+        return self.resolve_links(site.evidence_refs or ())
+
+    def resolve_links(
+        self, links: Iterable[EvidenceLink]
+    ) -> tuple[tuple[EvidenceObject, ...], tuple[tuple[str, str], ...]]:
+        """`held` for any links the site carries (its ``evidence_refs``, its tariff evidence).
+
+        The same admission as the gate's own: an object outside ``links`` is never assessed, one
+        named but not in hand is ABSENT, and the basis's synthetic and self-issued policy holds.
+        """
         admissible: dict[str, EvidenceObject] = {}
         set_aside: list[tuple[str, str]] = []
-        for link in site.evidence_refs or ():
+        for link in links:
             ref = link.evidence
             h = ref.evidence_hash
             candidate = self._by_hash.get(h)
@@ -619,11 +633,23 @@ def demote_result(v: ValueStreamResult, verdict: StreamVerdict) -> ValueStreamRe
 
 
 class EvidenceGatedStream:
-    """A `ValueStream` whose gate is the stricter of its own and the evidence verdict."""
+    """A `ValueStream` whose gate is the stricter of its own and the evidence verdict.
 
-    def __init__(self, inner: ValueStream, gate: UnderwritingGate) -> None:
+    With a `StackingEnforcer` (WP-SIZE-03) its constraints also carry the stacking allocation's
+    holds and sale bars, so the dispatch every candidate is solved with enforces the stacking
+    rules. Every gated stream carries the whole allocation; the seam keeps the first copy of each
+    id, so the set is the same whichever streams a run requests.
+    """
+
+    def __init__(
+        self,
+        inner: ValueStream,
+        gate: UnderwritingGate,
+        stacking: StackingEnforcer | None = None,
+    ) -> None:
         self._inner = inner
         self._gate = gate
+        self._stacking = stacking
 
     @property
     def inner(self) -> ValueStream:
@@ -669,14 +695,28 @@ class EvidenceGatedStream:
         *,
         candidate_power_kw: float | None = None,
     ) -> list[DispatchConstraintDescriptor]:
-        return self._inner.constraints(
+        own = self._inner.constraints(
             site_model, assumptions, candidate_power_kw=candidate_power_kw
         )
+        if self._stacking is None:
+            return own
+        return [
+            *own,
+            *self._stacking.descriptors(
+                site_model, assumptions, candidate_power_kw=candidate_power_kw
+            ),
+        ]
 
 
 def underwriting_registry(
-    gate: UnderwritingGate, base: StreamRegistry | None = None
+    gate: UnderwritingGate,
+    base: StreamRegistry | None = None,
+    *,
+    stacking: StackingEnforcer | None = None,
 ) -> StreamRegistry:
-    """``base`` (the default GB stack when ``None``) with every stream evidence-gated."""
+    """``base`` (the default GB stack when ``None``) with every stream evidence-gated.
+
+    ``stacking`` (WP-SIZE-03): the enforcer whose allocation every stream's constraints carry.
+    """
     reg = base if base is not None else default_registry()
-    return StreamRegistry(EvidenceGatedStream(s, gate) for s in reg.all())
+    return StreamRegistry(EvidenceGatedStream(s, gate, stacking) for s in reg.all())

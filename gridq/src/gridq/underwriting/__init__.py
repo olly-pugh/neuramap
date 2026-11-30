@@ -8,6 +8,9 @@ objects, so a market stream enters the priced floor only on valid, verified thir
 - `gridq.underwriting.rules`: the versioned, content-hashed evidence-requirement table.
 - `gridq.underwriting.basis`: `UnderwritingBasis`, the `NamedBasis` that enters ``input_hash``.
 - `gridq.underwriting.gate`: the evidence verdict and the tighten-only registry decorator.
+- `gridq.underwriting.stacking_table`: `stacking_rules_table`, the versioned, sourced stacking
+  rules (WP-SIZE-03).
+- `gridq.underwriting.stacking`: the allocator that enforces it in the solver, and its oracle.
 - `gridq.underwriting.engine`: `UnderwritingEngine`, the engine wrapper and its post-pass.
 - `gridq.underwriting.eligibility`: the site eligibility engine (WP-UW-02, spec A6-02). It
   stands alone: nothing above imports it and it registers nothing.
@@ -26,7 +29,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from gridq.extensions import ExtensionHost
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 
 def register(host: ExtensionHost) -> None:

@@ -12,7 +12,13 @@ labelled illustrative, are never written into the deterministic ``QuoteRecord``,
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+from gridq.schemas import MarketStream, RevenueTier, TierAssignment, composition_tag
+from gridq.schemas.revenue_tiers import missing_evidence_id
+
+if TYPE_CHECKING:
+    from gridq.outputs.viewmodel import ContractedMerchantSplit
 
 #: Marker carried on the run's warnings so the results page knows to show the illustrative upside.
 UPSIDE_LABEL = (
@@ -61,6 +67,41 @@ def portfolio_view(
         "portfolio_sites": sites,
         "portfolio_gated": gated_site * sites,
         "portfolio_total": per_site_total * sites,
+    }
+
+
+#: What an illustrative ballpark rests on: nothing evidenced, so it is conditional (WP-UW-05).
+_ILLUSTRATIVE_GAP = "illustrative_rate: a ballpark, not sourced and not evidenced"
+
+
+def _illustrative_tier(sid: str) -> TierAssignment:
+    return TierAssignment(
+        RevenueTier.CONDITIONAL, (missing_evidence_id(MarketStream(sid), _ILLUSTRATIVE_GAP),)
+    )
+
+
+def tier_tags(split: ContractedMerchantSplit, power_kw: float | None) -> dict[str, Any]:
+    """The tier tag for every illustrative figure on the page (WP-UW-05).
+
+    An illustrative pound is a ballpark rate times the sized MW, so it is conditional, naming the
+    missing evidence per stream. A total that mixes engine pounds and illustrative ones carries
+    their composition, so no pound on the page is untagged.
+    """
+    streams = illustrative_stream_gbp(power_kw)
+    illustrative = [(_illustrative_tier(sid), gbp) for sid, gbp in streams.items()]
+    engine = [
+        (r.tier, r.annual_revenue_gbp) for r in (*split.floor, *split.upside) if r.tier is not None
+    ]
+    mw = (power_kw or 0.0) / 1000.0
+    sites = _PORTFOLIO_MW / mw if mw > 0 else 0.0
+    return {
+        "stream": {sid: _illustrative_tier(sid).tag() for sid in streams},
+        "gated": composition_tag(illustrative),
+        "total": composition_tag([*engine, *illustrative]),
+        # The portfolio figures are the per-site ones times the site count, and so are their parts.
+        "portfolio_total": composition_tag(
+            [(tier, gbp * sites) for tier, gbp in (*engine, *illustrative)]
+        ),
     }
 
 

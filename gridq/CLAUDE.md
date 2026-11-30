@@ -30,8 +30,10 @@ the grid with contracted deliverable flexibility, and underwrite both to lender-
 > `gridq.underwriting`** (WP-UW-01; `docs/decisions.md` D90 to D102). It loads only through
 > `gridq.extensions.load_plugin("gridq.underwriting")` (D99), and `UnderwritingEngine` loads it when built
 > (D102). `UnderwritingEngine` hands a tighten-only, evidence-gated stream registry to a plain `MilpEngine`
-> (D90). **`gridq run` and the app are not wired to it yet** (WP-UW-04, D102), and solver-level stacking and
-> the shared power budget wait on WP-SIZE-03 (D100). So every default run still follows the rule below. The
+> (D90). Stacking exclusivity is enforced in the solver on that basis only (WP-SIZE-03,
+> `gridq.underwriting.stacking_table` / `.stacking`, D222 to D229, which retire D100); the default
+> registry carries none of it. **`gridq run` and the app are not wired to it yet** (WP-UW-04, D102). So every
+> default run still follows the rule below. The
 > ADR is `atlas/roadmap/adr/ADR-D3.md`; the text below is unchanged.
 
 > **THIS SUPERSEDES EVERY OTHER INSTRUCTION IN THIS CODEBASE ON STREAM ELIGIBILITY, INCLUDING
@@ -300,13 +302,14 @@ the boundary doc. Full table: [docs/module_ownership.md](docs/module_ownership.m
 **Frozen contracts (change deliberately, versioned):** the `SiteModel` JSON schema · the
 `OptimisationResult` JSON schema · acceptance/conformance tests · assumption conventions.
 
-**IC-12 chassis (`gridq_chassis_v3`, D71–D74, D79, D103/D104, D132, D178):** `SiteModel`, `OptimisationResult` and `QuoteRecord` are
+**IC-12 chassis (`gridq_chassis_v3`, D71–D74, D79, D103/D104, D132, D178, D231, D239):** `SiteModel`, `OptimisationResult` and `QuoteRecord` are
 versioned together in `src/gridq/schemas/chassis.py` (2.0.0: typed IC-1 `ConnectionAgreementRef`, IC-4
 `evidence_refs`; 2.1.0, additive: `FinancialCase` lender terms and DSCR status; 3.0.0, major, rendered on
 2.1.0: every `TariffStack` must state its `basis` and `provenance`, and a 2.x site is lifted only by
 `upgrade_site_2_to_3`; 3.1.0, additive: `FinancialCase` lifecycle inputs and record, `PriceRecommendation`
 levelisation fields; 3.2.0, additive: `OptimisationResult.constraint_library`, the stamp of the versioned
-dispatch constraint set `gridq.constraint_library`, WP-SIZE-02). A change to any of the three fails
+dispatch constraint set `gridq.constraint_library`, WP-SIZE-02; 3.3.0, additive: `QuoteRecord.revenue_tiers`,
+the WP-UW-05 revenue tier ledger). A change to any of the three fails
 `python -m gridq.contracts --check` until it is released as a new version. Extend the engine from your own package through `src/gridq/extensions/` (load
 archetypes, study bases, resources, constraints; a plug-in module's `register(host)` via the
 `gridq.extensions` entry point), never by editing a CORE path. A plug-in basis pins its owner and version in

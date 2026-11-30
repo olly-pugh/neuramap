@@ -68,6 +68,8 @@ def render_underwriting_memo(
     parts.append(_dscr(vm.dscr, vm.sensitivities))
     # 2. Revenue per stream, then the basis of each stream's own figure.
     parts.append(_split(vm.split, drafter, vm.best_candidate))
+    # WP-UW-05: the tier of every register figure, with its full evidence ids.
+    parts.append(fmt.revenue_tiers_markdown(vm.revenue_tiers))
     parts.append(fmt.stream_assumptions_markdown(vm.stream_assumptions))
     # 3. The system that earns it, and the whole space it was chosen out of. This is the memo's half
     # of the owner's "clearly shows the full sizing surface": a lender gets every evaluated
@@ -245,7 +247,10 @@ def _best_candidate(vm: OutputViewModel) -> str:
     rows = [
         ("Candidate power", fmt.kw(bc.power_kw)),
         ("Candidate duration", fmt.hours(bc.duration_hours)),
-        ("Priced-floor revenue measured", fmt.gbp(bc.annual_revenue_gbp)),
+        (
+            "Priced-floor revenue measured",
+            f"{fmt.gbp(bc.annual_revenue_gbp)} {bc.revenue_tier_tag}",
+        ),
         (
             "Recorded operating cost",
             absent
@@ -277,7 +282,8 @@ def _best_candidate(vm: OutputViewModel) -> str:
         for r in stream_rows:
             counted = BEST_CANDIDATE_IN_FLOOR if r.in_priced_floor else BEST_CANDIDATE_HELD_OUT
             lines.append(
-                f"| {fmt.stream_label(r.stream)} | {fmt.gbp(r.annual_revenue_gbp)} | {counted} | "
+                f"| {fmt.stream_label(r.stream)} | {fmt.gbp(r.annual_revenue_gbp)} {r.tier_tag} | "
+                f"{counted} | "
                 f"{fmt.titleise(r.firmness)} | {r.gate_status or 'n/a'} |"
             )
         parts.append("\n".join(lines))
@@ -395,13 +401,17 @@ def _split(
     if best_candidate is not None:
         parts.append(best_candidate.register_lead(fmt.gbp))
 
-    parts.append("**Contracted floor (priced)**: total " + fmt.gbp(split.floor_total_gbp))
+    parts.append(
+        "**Contracted floor (priced)**: total "
+        + f"{fmt.gbp(split.floor_total_gbp)} {split.floor_tier_tag}"
+    )
     parts.append(
         _stream_table(split.floor) if split.floor else "_No firm/contracted streams in this run._"
     )
 
     parts.append(
-        "**Merchant upside (not priced into the floor)**: total " + fmt.gbp(split.upside_total_gbp)
+        "**Merchant upside (not priced into the floor)**: total "
+        + f"{fmt.gbp(split.upside_total_gbp)} {split.upside_tier_tag}"
     )
     parts.append(
         _stream_table(split.upside)
@@ -426,7 +436,7 @@ def _stream_table(rows: tuple[StreamRow, ...]) -> str:
     lines = [header]
     for r in rows:
         lines.append(
-            f"| {fmt.stream_label(r.stream)} | {fmt.gbp(r.annual_revenue_gbp)} | "
+            f"| {fmt.stream_label(r.stream)} | {fmt.gbp(r.annual_revenue_gbp)} {r.tier_tag} | "
             f"{fmt.titleise(r.firmness)} | {r.gate_status or 'n/a'} | {_unlock_cell(r)} | "
             f"{r.figure_basis_cell} |"
         )

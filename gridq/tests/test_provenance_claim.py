@@ -39,6 +39,7 @@ ARITHMETIC_IS_DISCLOSED_FOR = {
     # `value[:57] + "…"` — string truncation for display. Not a figure, so not in the claim.
     "_assumption_sources": None,
     "_best_candidate": "the best evaluated candidate shown when no system is recommended",
+    "_revenue_tiers": "the per-tier subtotals of the Revenue by tier register",
 }
 
 

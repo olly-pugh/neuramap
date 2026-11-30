@@ -9,6 +9,11 @@ its data ask.
 Retrieved 2026-11-26 by the WP-UW-01 session. The PDFs were fetched from the URLs below and their
 text extracted with ``pdftotext -layout``; the legislation text was read from legislation.gov.uk
 ("Latest available (Revised)").
+
+The WP-SIZE-03 session added the revenue-stacking sources on 2026-11-27 (Elexon's FMR-RSR v3.0, read
+from its HTML page; Ofgem's RBS decision and the ENA standard agreement, by ``pdftotext -layout``).
+Each records its own ``retrieved_on``; the bytes' SHA-256 are in
+`gridq.underwriting.stacking_table.RETRIEVALS`.
 """
 
 from __future__ import annotations
@@ -20,6 +25,12 @@ from typing import Final
 __all__ = ["SOURCES", "SourceQuote"]
 
 _RETRIEVED = date(2026, 11, 26)
+#: The WP-SIZE-03 stacking sources (`gridq.underwriting.stacking_table`), retrieved a day later.
+_RETRIEVED_SIZE03 = date(2026, 11, 27)
+_FMR_RSR_URL: Final = (
+    "https://bscdocs.elexon.co.uk/flex-market/flexibility-market-rules/"
+    "fmr-rsr-revenue-stacking-requirements"
+)
 
 
 @dataclass(frozen=True)
@@ -167,6 +178,107 @@ SOURCES: Final[dict[str, SourceQuote]] = {
             "VA OU (2&15), VA OU (DA&WA)): Jumping Y, Splitting Y-SD, Co-delivery Y-SD. LCM: "
             "Jumping Y, Splitting Y-SD, Co-delivery N. [The table names no Dynamic Containment, "
             "Moderation or Regulation service, no Balancing Mechanism and no wholesale trading.]",
+        ),
+        SourceQuote(
+            source_id="fmr_rsr_v3_definitions",
+            publisher="Elexon (Market Facilitator)",
+            title="Flexibility Market Rule FMR-RSR, Revenue Stacking Requirements",
+            version="v3.0, released 12/05/2026, effective 11/06/2026",
+            url=_FMR_RSR_URL,
+            locator="section 2.1, Common definitions of Revenue Stacking",
+            quote="Jumping: a single asset receives multiple payments for services in different "
+            "times (adjacent or non-adjacent). Splitting: a single asset receives multiple "
+            "payments for using different capacity, at the same time. Co-delivery: a single asset "
+            "receives multiple payments for using the same capacity, at the same time, in the "
+            "same direction.",
+            retrieved_on=_RETRIEVED_SIZE03,
+        ),
+        SourceQuote(
+            source_id="fmr_rsr_v3_key",
+            publisher="Elexon (Market Facilitator)",
+            title="Flexibility Market Rule FMR-RSR, Revenue Stacking Requirements",
+            version="v3.0, released 12/05/2026, effective 11/06/2026",
+            url=_FMR_RSR_URL,
+            locator="section 2.2 and Table 2, Key for all Revenue Stacking requirements Tables",
+            quote="System Operators must enable revenue stacking as set out in the following "
+            "tables. [...] Y Stacking shall be enabled. [...] N Stacking is not possible. Current "
+            "systems and processes do not enable stacking. [...] No requirement. Systems "
+            "Operators may or may not support stacking at their discretion Y-SD Stacking need "
+            "only be possible in the same direction",
+            retrieved_on=_RETRIEVED_SIZE03,
+        ),
+        SourceQuote(
+            source_id="fmr_rsr_v3_table_3_jumping",
+            publisher="Elexon (Market Facilitator)",
+            title="Flexibility Market Rule FMR-RSR, Revenue Stacking Requirements",
+            version="v3.0, released 12/05/2026, effective 11/06/2026",
+            url=_FMR_RSR_URL,
+            locator="section 2.2, Table 3: Requirements for Jumping across Sub-Markets",
+            quote="Table 3: Requirements for Jumping across Sub-Markets [cell by cell as "
+            "transcribed in gridq.underwriting.stacking_table]",
+            retrieved_on=_RETRIEVED_SIZE03,
+        ),
+        SourceQuote(
+            source_id="fmr_rsr_v3_table_4_splitting",
+            publisher="Elexon (Market Facilitator)",
+            title="Flexibility Market Rule FMR-RSR, Revenue Stacking Requirements",
+            version="v3.0, released 12/05/2026, effective 11/06/2026",
+            url=_FMR_RSR_URL,
+            locator="section 2.2, Table 4: Requirements for Splitting across Sub-Markets",
+            quote="Table 4: Requirements for Splitting across Sub-Markets [cell by cell as "
+            "transcribed in gridq.underwriting.stacking_table]",
+            retrieved_on=_RETRIEVED_SIZE03,
+        ),
+        SourceQuote(
+            source_id="fmr_rsr_v3_table_5_co_delivery",
+            publisher="Elexon (Market Facilitator)",
+            title="Flexibility Market Rule FMR-RSR, Revenue Stacking Requirements",
+            version="v3.0, released 12/05/2026, effective 11/06/2026",
+            url=_FMR_RSR_URL,
+            locator="section 2.2, Table 5: Requirements for Co-delivery across Sub-Markets",
+            quote="Table 5: Requirements for Co-delivery across Sub-Markets [cell by cell as "
+            "transcribed in gridq.underwriting.stacking_table]",
+            retrieved_on=_RETRIEVED_SIZE03,
+        ),
+        SourceQuote(
+            source_id="fmr_rsr_v3_binding",
+            publisher="Elexon (Market Facilitator)",
+            title="Flexibility Market Rule FMR-RSR, Revenue Stacking Requirements",
+            version="v3.0, released 12/05/2026, effective 11/06/2026",
+            url=_FMR_RSR_URL,
+            locator="section 1 (scope note) and section 3.2",
+            quote="Sections 1, 2, 3 and 4 form the legally binding Flexibility Market Rule. [...] "
+            "All System Operators shall inform the Market Facilitator of any variations between "
+            "the implementation in their Sub-Markets and the requirement set out in Table 2,3 & 4.",
+            retrieved_on=_RETRIEVED_SIZE03,
+        ),
+        SourceQuote(
+            source_id="ofgem_rbs_guidelines_2026",
+            publisher="Ofgem",
+            title="Decision on revisions proposed by Capacity Market Delivery Body to Relevant "
+            "Balancing Services Guidelines",
+            version="September 2026",
+            url="https://www.ofgem.gov.uk/sites/default/files/2026-09/"
+            "Decision-on-Relevant-Balancing-Services-Guidelines.pdf",
+            locator="Background",
+            quote="The RBS Guidelines are relevant where a Capacity Committed Capacity Market Unit "
+            "(“CMU”) participates in a balancing service during a Settlement Period "
+            "covered by a System Stress Event. In those circumstances, the Capacity Provider’s "
+            "obligation may be adjusted to reflect capacity provided through a RBS.",
+            retrieved_on=_RETRIEVED_SIZE03,
+        ),
+        SourceQuote(
+            source_id="ena_flex_sa_v3_primacy",
+            publisher="ENA (UK Power Networks' published copy)",
+            title="ENA Common Flexibility Service Terms & Conditions, Flexibility Services "
+            "Standard Agreement",
+            version="Version 3.0 (April 2024)",
+            url="https://files.dso.ukpowernetworks.co.uk/app/uploads/2023/12/"
+            "Appendix-1-Flexibility-Services-Standard-Agreement-ENA-May-2025.pdf",
+            locator="clause 1 (definitions), “Primacy Rules”",
+            quote="“Primacy Rules” means the primacy rules defined by the Energy Networks "
+            "Association (as may be updated from time to time);",
+            retrieved_on=_RETRIEVED_SIZE03,
         ),
         SourceQuote(
             source_id="si_2014_2043_reg_15_4",

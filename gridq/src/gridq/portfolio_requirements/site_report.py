@@ -25,6 +25,20 @@ from gridq.portfolio_requirements.sites import (
     cases_for,
     evaluate_site,
 )
+from gridq.schemas.revenue_tiers import RevenueTier, TierAssignment
+
+#: WP-UW-05 (D236): a pre-diligence study holds no IC-4 evidence object, so no pound in it
+#: is evidenced. Every revenue figure in these packs is conditional and says what is missing.
+STUDY_TIER: TierAssignment = TierAssignment(
+    RevenueTier.CONDITIONAL, ("missing:PRE_DILIGENCE_STUDY/evidence_not_assessed",)
+)
+STUDY_TIER_TAG: str = STUDY_TIER.tag()
+
+
+def _tier() -> str:
+    """The study tier tag, set after a revenue figure."""
+    return f' <span class="tier-tag">{html.escape(STUDY_TIER_TAG)}</span>'
+
 
 TAG_ORDER = {"Central": 0, "Favourable": 1, "Stretch": 2, "Indefensible": 3}
 
@@ -124,6 +138,8 @@ td.n2,th.n2{text-align:right;font-family:var(--mono);font-variant-numeric:tabula
   padding:14px 18px;font-size:14px;color:var(--text);text-align:center;min-width:118px}
 .node .sm{display:block;font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-top:5px}
 .arw{color:var(--accent);font-size:20px;padding:0 12px;flex:none}
+.tier-tag{display:block;font-size:10px;font-weight:400;opacity:.75;white-space:normal;
+  letter-spacing:0;text-transform:none}
 @media print{body{background:#fff}.slide{page-break-after:always;margin:0;border:none;
   border-radius:0;max-width:none}}
 """
@@ -169,7 +185,7 @@ def _range_block(res: dict[str, SiteResult | None], site_key: str) -> str:
             f'<div class="sub">levered IRR · unlevered {_pct(r.unlevered_irr)}</div>'
             f"<dl><dt>Battery</dt><dd>{bess}</dd>"
             f"<dt>Solar</dt><dd>{solar}</dd>"
-            f"<dt>Revenue/yr</dt><dd>{_k(c.revenue_gbp)}</dd>"
+            f"<dt>Revenue/yr</dt><dd>{_k(c.revenue_gbp)}{_tier()}</dd>"
             f"<dt>Capex</dt><dd>{_k(c.capex_gbp)}</dd>"
             f"<dt>Gearing</dt><dd>{r.gearing * 100:.0f}%</dd>"
             f"<dt>DSCR avg</dt><dd>{r.dscr_avg:.2f}×</dd>"
@@ -195,12 +211,12 @@ def _revenue_bars(case: SiteCase) -> str:
             f'<div class="bar"><div class="lab">{html.escape(name)}</div>'
             f'<div class="track"><div class="fill" style="width:{w:.1f}%;'
             f'background:{shade}"></div></div>'
-            f'<div class="val">£{val:,.0f}</div></div>'
+            f'<div class="val">£{val:,.0f}{_tier()}</div></div>'
         )
     rows += (
         f'<div class="bar"><div class="lab"><strong>Total</strong></div>'
         f'<div class="track"></div>'
-        f'<div class="val"><strong>£{case.revenue_gbp:,.0f}</strong></div></div>'
+        f'<div class="val"><strong>£{case.revenue_gbp:,.0f}</strong>{_tier()}</div></div>'
     )
     return f'<div class="bars">{rows}</div>'
 
@@ -236,7 +252,7 @@ def build_info_pack(site_key: str, *, data_notes: str = "") -> str:
             f'<span class="note">{html.escape(c.driver)}</span></td>'
             f'<td class="n">{c.bess_mw:g}/{c.bess_mwh:g}</td>'
             f'<td class="n">{c.solar_kwp:g}</td>'
-            f'<td class="n">{c.revenue_gbp:,.0f}</td>'
+            f'<td class="n">{c.revenue_gbp:,.0f}{_tier()}</td>'
             f'<td class="n">{c.capex_gbp:,.0f}</td>'
             f'<td class="n">{_pct(r.unlevered_irr)}</td>'
             f'<td class="n">{_pct(r.levered_irr)}</td>'
@@ -273,7 +289,7 @@ def build_info_pack(site_key: str, *, data_notes: str = "") -> str:
         if central.bess_mw
         else "no battery"
     }{f" + {central.solar_kwp:g} kWp solar" if central.solar_kwp else ""}</dd>
-    <dt>Year-1 revenue</dt><dd>£{central.revenue_gbp:,.0f}</dd>
+    <dt>Year-1 revenue</dt><dd>£{central.revenue_gbp:,.0f}{_tier()}</dd>
     <dt>Capital cost</dt><dd>£{central.capex_gbp:,.0f}</dd>
     <dt>Operating cost</dt><dd>£{central.opex_gbp:,.0f}/yr</dd>
     <dt>Unlevered IRR</dt><dd>{_pct(r_central.unlevered_irr) if r_central else "n/a"}</dd>
@@ -369,12 +385,12 @@ def build_deck(site_key: str) -> str:
             f'<div><div class="c">{case}</div>'
             f'<div class="v {_cls(r.levered_irr)}">{_pct(r.levered_irr, 0)}</div>'
             f'<div class="s">{" + ".join(cfg) or "—"}<br>'
-            f"{_k(c.revenue_gbp)}/yr on {_k(c.capex_gbp)} capex</div></div>"
+            f"{_k(c.revenue_gbp)}{_tier()}/yr on {_k(c.capex_gbp)} capex</div></div>"
         )
 
     rev_rows = (
         "".join(
-            f"<tr><td>{html.escape(n)}</td><td class='n2'>£{v:,.0f}</td></tr>"
+            f"<tr><td>{html.escape(n)}</td><td class='n2'>£{v:,.0f}{_tier()}</td></tr>"
             for n, v in sorted(central.revenue_lines.items(), key=lambda kv: -kv[1])
         )
         or "<tr><td colspan='2'><em>No proposal</em></td></tr>"
@@ -409,7 +425,8 @@ def build_deck(site_key: str) -> str:
             f'<p style="margin-top:10px">levered IRR</p></div>'
             f"<div><table>"
             f"<tr><td>Unlevered IRR</td><td class='n2'>{_pct(rc.unlevered_irr)}</td></tr>"
-            f"<tr><td>Revenue, year 1</td><td class='n2'>£{central.revenue_gbp:,.0f}</td></tr>"
+            f"<tr><td>Revenue, year 1</td>"
+            f"<td class='n2'>£{central.revenue_gbp:,.0f}{_tier()}</td></tr>"
             f"<tr><td>Capital cost</td><td class='n2'>£{central.capex_gbp:,.0f}</td></tr>"
             f"<tr><td>Gearing (DSCR-sized)</td><td class='n2'>{rc.gearing * 100:.0f}%</td></tr>"
             f"<tr><td>DSCR, average</td><td class='n2'>{rc.dscr_avg:.2f}×</td></tr>"

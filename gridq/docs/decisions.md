@@ -159,6 +159,355 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
 - **Consequences.** The six 1.0.0 and 1.1.0 schemas are archived and pinned, and every older fixture
   keeps its golden hash (tested). Tag `contracts/ic11-thermal-flex/v1.2.0` at merge.
 
+### D239 — On NeuraMap the ledger is IC-12 3.3.0, composed over WP-SIZE-02's 3.2.0
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-UW-05 port to NeuraMap).
+  Executed for Olly. It is not the owner's own words. Placeholder number, renumbered at merge.
+- **Context.** WP-UW-05 was built on NeuraEnergy/uk `roadmap/wp-uw05-tiers` (`8ba8801`) as IC-12 3.2.0
+  over 3.1.0, on a branch cut before WP-SIZE-02. On `neura/gridq` WP-SIZE-02 already holds 3.2.0
+  (`OptimisationResult.constraint_library`, D178), and the handoff log asked for UW-05 to land as 3.3.0
+  with the 3.2.0 files archived and the 3.3.0 quote schema carrying both features.
+- **Decision.** IC-12 3.3.0 is an additive minor of 3.2.0 that adds exactly UW-05's delta and nothing else:
+  one optional top-level `QuoteRecord.revenue_tiers` member and the four ledger definitions. The 3.3.0 files
+  are generated from the live models, not merged by hand. `SiteModel` and `OptimisationResult` 3.3.0 equal
+  their 3.2.0 files byte for byte (so the result keeps WP-SIZE-02's stamp unchanged); the 3.3.0 quote schema
+  equals the 3.2.0 quote schema plus UW-05's delta, and equals UW-05's branch-built 3.2.0 quote schema plus
+  WP-SIZE-02's delta (`ConstraintLibraryRef` and the embedded result's `constraint_library`), checked on
+  the port. The three 3.2.0 files are archived byte for byte and pinned by SHA-256 in `__main__.ARCHIVED`
+  and `TAGGED_IC12_V3_2_0`. The two features stay independent: the ledger tags the result's figures and
+  reads no stamp; the stamp stays out of `input_hash` and the ledger is not hashed, so no identity moves.
+  UW-05's branch-only tag `contracts/ic12-chassis/v3.2.0` is never created for it; the annotated tag
+  `contracts/ic12-chassis/v3.3.0` sits on the port commit, the first contract tag pushed to NeuraMap.
+- **Reason.** A shipped version number is never reused (3.2.0 already names WP-SIZE-02's files), and two
+  additive minors compose without a merged hand-written schema when each is a pure addition: generating
+  from the models makes the composition exact and the delta tests prove it.
+- **Alternatives considered.** Re-cut 3.2.0 to hold both features (rejected: it edits a released schema
+  and breaks the archive's byte pins). Release UW-05 as 4.0.0 (rejected: nothing became required; a major
+  would name a new release for an additive change). Fold the ledger onto `OptimisationResult` so one
+  schema moves (rejected by D231: it would move every result hash).
+- **Consequences.** `tests/contracts/test_ic12_chassis.py` pins the 3.2.0 → 3.3.0 delta
+  (`test_3_3_0_is_3_2_0_plus_the_stated_optional_members`), the down-level refusal and the composition
+  (`test_3_3_0_quote_record_carries_both_the_3_2_0_stamp_and_the_ledger`). The text "IC-12 3.2.0" in UW-05's
+  decisions, code comments and the pre-ledger render note now reads 3.3.0; the branch history in
+  NeuraEnergy/uk keeps 3.2.0.
+
+### D230 — Revenue tiers are a label on every pound, never a number
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (WP-UW-05). Executed for Olly.
+- **Context.** Spec A6-03 asks that every pound be tagged firm/contracted, evidence-supported or conditional,
+  with its evidence id. The engine already decides what is in the priced floor (firmness, the WP-UW-01 gate).
+- **Decision.** The tier (`gridq.schemas.revenue_tiers.RevenueTier`) is a label. Classification moves no
+  pound, no firmness, no total and no identity hash; `classify_revenue` reads the result and returns a ledger
+  beside it. Strongest first: firm/contracted, evidence-supported, conditional. Every pound carries at least
+  one evidence id: a held id is the IC-4 `content_hash` (`sha256:<64 hex>`); a conditional pound names what
+  is missing as `missing:<STREAM>/<gap>`. Evidence is never invented: no object, no upgrade.
+- **Reason.** D57 holds that "conditional is a label on an enabled stream"; a tier that moved numbers would
+  be a second, unaudited gate. A label can never be the reason a figure changed.
+- **Alternatives considered.** Demote conditional pounds out of the floor (rejected: that is WP-UW-01's gate,
+  and doing it twice would make two gates disagree). A free-text "basis" string (rejected: not checkable).
+- **Consequences.** `test_the_tier_is_a_label_no_identity_or_figure_moves` pins it.
+
+### D231 — The ledger rides on the `QuoteRecord` (IC-12 3.3.0) and is derived, not authored
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2 (WP-UW-05). Executed for Olly.
+- **Decision.** `QuoteRecord.revenue_tiers: RevenueTierLedger | None` (optional, dropped while unset, not in
+  `input_hash`, so no `quote_id` moves). The ledger holds one `StreamTierBasis` per `MarketStream` in
+  catalogue order and one `RevenueTierLine` per figure on the result (value streams, then gated upside).
+  The lines must equal `derive_lines(streams, result)`, checked by the ledger and again by the record, so a
+  ledger cannot state a tier its own bases do not support nor tag a figure the record does not hold.
+  Released as **IC-12 3.3.0**, an additive minor of 3.2.0 (built as 3.2.0 over 3.1.0 on NeuraEnergy/uk
+  `roadmap/wp-uw05-tiers`; renumbered on the NeuraMap port because WP-SIZE-02 took 3.2.0, D239):
+  the three `v3.2.0` files archived at their SHA-256, `SiteModel` and `OptimisationResult` byte-identical,
+  four new definitions (`RevenueTier`, `RevenueTierLedger`, `RevenueTierLine`, `StreamTierBasis`).
+- **Reason.** Every renderer reads the record; a ledger on the record is the one source all of them share,
+  and it survives persistence and `gridq render`.
+- **Alternatives considered.** Recompute tiers at render time (rejected: the evidence objects are not on the
+  record, so a render could not reproduce the assessment). Put tiers on `ValueStreamResult` (rejected: moves
+  the `OptimisationResult` schema and every result hash).
+- **Consequences.** A 3.2.0 reader refuses a tiered record. The tag `contracts/ic12-chassis/v3.3.0` sits on
+  the NeuraMap port commit (D239).
+
+### D232 — Classified in the plug-in; CORE records "not assessed", never a guess
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2 (WP-UW-05). Executed for Olly.
+- **Decision.** The classifier (`gridq.underwriting.tiers`, release `revenue_tier_classifier`,
+  `TIER_POLICY_VERSION` 1.0.0, `TIER_POLICY_HASH` over the policy document with the rule-table hash inside)
+  lives in the `underwriting_basis_v1` plug-in, the only place IC-4 objects are in hand.
+  `UnderwritingEngine.apply` classifies its final result; the pipeline reads `last_revenue_tiers()` (typed:
+  anything but a ledger is ignored). Every other run carries `RevenueTierLedger.not_assessed`: every stream
+  conditional on `missing:<STREAM>/evidence_not_assessed`, with the reason stated. A record persisted
+  before 3.3.0 renders the same way (`viewmodel.tier_ledger`), as does a record whose ledger does
+  not tag its own result (reachable only through `model_copy`, which skips validation; a validated
+  record refuses one). A supplied ledger that does not cover its
+  result is set aside with a "REVENUE TIERS (WP-UW-05)" warning, not half-applied (D45: warn, do not block).
+- **Reason.** CORE never assesses evidence; saying so is more honest than leaving pounds untagged.
+- **Consequences.** The plug-in's `__version__` stays 1.0.0 (its basis identity is unchanged); the policy
+  version is carried on every ledger.
+
+### D233 — Firm/contracted means an admitted stream whose contract with the payer is relied on
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2 (WP-UW-05). Executed for Olly.
+- **Decision.** A market stream the gate admits is **firm/contracted** when its rule-table row requires an
+  object of purpose `contract`, `service_agreement` or `connection` (the capacity agreement, the DNO
+  flexibility contract, the load-service SLA, the connection agreement) and that object is among those relied
+  on; otherwise **evidence-supported** (registrations, consents, a route to market). A conditional or unknown
+  verdict is **conditional**, with one `missing:` id per gap the verdict names. So LOCAL_FLEX_PICLO is
+  conditional on `missing:LOCAL_FLEX_PICLO/contract.dno_flexibility_contract` until a VALID, verified DNO
+  flexibility contract is held: the spec's "tier = conditional until contracted" (§12.1).
+- **Alternatives considered.** Firm on any admitted stream (rejected: a BM registration is not a contract to
+  pay). A hand list of firm streams (rejected: it would drift from the rule table).
+
+### D234 — A bill-side pound is evidence-supported only on its rate and its metered consumption
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2 (WP-UW-05). Executed for Olly.
+- **Decision.** Rows with no requirements (arbitrage, DUoS, MIC/ASC headroom, bill savings) are "not gated",
+  which is not evidence. They are evidence-supported when the site names, VALID on `as_of` and verified, both
+  a rate (`counterparty_rate` or `regulatory_publication`, from `evidence_refs` or `tariff_stack.evidence`)
+  and a `metered_data_record`; otherwise conditional, naming the one missing. Never firm/contracted: a tariff
+  is not a contract to pay the battery.
+
+### D235 — The figure's firmness caps its tier; classification never upgrades
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2 (WP-UW-05). Executed for Olly.
+- **Decision.** `assign_tier(basis, firmness)`: a figure outside the priced floor is conditional whatever the
+  evidence, keeping the basis's ids and adding `missing:<STREAM>/priced_floor.<firmness>`. The same function
+  tags figures that are not result lines (the sizing grid's best candidate), so one rule tags every pound.
+  Property-tested over every tier and firmness.
+
+### D236 — The inline tag, and where it goes
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2 (WP-UW-05). Executed for Olly.
+- **Decision.** Every figure is followed at once (before "/yr") by `[tier: <label>; evidence: <ids>]`, held ids
+  shortened to 12 hex digits, with "; SYNTHETIC FIXTURE EVIDENCE" when a fixture is relied on. A total says
+  what it is made of: `[tiers: firm/contracted £a (ids); conditional £b (ids)]`, strongest first; a total of
+  nothing says so. Each artefact also carries a "Revenue by tier" register with the full ids and the reason
+  for each tier (memo and HTML report sections; inside the consulting report's revenue exhibit, so no exhibit
+  is renumbered). The app's illustrative ballparks are conditional on
+  `missing:<STREAM>/illustrative_rate.a_ballpark_not_sourced_and_not_evidenced`; the pre-diligence portfolio
+  study's figures on `missing:PRE_DILIGENCE_STUDY/evidence_not_assessed`.
+
+### D237 — Engine prose is kept verbatim and followed by the tiers of the figures it restates
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2 (WP-UW-05). Executed for Olly.
+- **Decision.** Warnings and stream notes are record text and are never edited. The view model follows each one
+  that restates a revenue figure on the record (matched by its printed spelling, £x,xxx.xx or £x,xxx; a pound
+  followed by a rate unit is a rate and is skipped) with "(revenue tiers of the figures restated in this note:
+  £x [tier: ...])". Two figures that print the same carry both tags; the lookup never picks the stronger.
+- **Alternatives considered.** Rewrite every engine message to drop the pound (rejected: dozens of byte-pinned
+  messages, and the working arithmetic is evidence a reviewer needs).
+
+### D238 — Acceptance 1 is proved over the code, not a list
+
+- **Date:** 2026-11-26
+- **Author:** Fable 5.2 (WP-UW-05). Executed for Olly.
+- **Decision.** `tests/test_revenue_tiers_every_renderer.py` walks the AST of every module under `src/gridq` and
+  every app template for formatted revenue pounds. A renderer site must print the tag next to the figure; an
+  engine prose site must be listed (`PROSE_SITES`, tagged by D237); anything else is exempt with a
+  reason (`EXEMPT_SITES`: rates, a margin, a formatter's own body). It then renders the memo, the proposal,
+  the HTML report, the consulting report and the four app run screens for three synthetic records (all three
+  tiers; no evidence; no system with a best candidate), plus the illustrative-upside screen and a pre-3.3.0
+  record, and fails on any occurrence of any record figure, in any spelling, with no tier tag and evidence id.
+- **Exempt and why.** Customer bill figures (before, after, saving) are bill amounts, not revenue; a net margin
+  (floor less cost) is not revenue; rates (£/kWh, £/kW/yr) are not pounds earned; the requirements study's
+  required revenue per MW is a hurdle.
+### D229 — A System Operator's own stacking list governs the cells it states, tighter as well as looser
+
+- **Date:** 2026-11-30
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (delegation DEL-2026-11-25-1,
+  WP-SIZE-03). Executed for Olly. It is not the owner's own words. The number is a branch placeholder,
+  renumbered at merge.
+- **Decision.** An overlay (`stacking_table.OVERLAYS`) is the System Operator's own publication for its own
+  product, and it REPLACES the FMR-RSR cell for the pair and mode it states, looser or tighter; the FMR cell
+  stays on the rule beside it. NESO's DFS Stacking List v.2 Table 1 differs from the FMR in two places that
+  touch GridQ sales: DFS × CM co-delivery (FMR blank, NESO Y-SD; already an overlay) and DFS × DSO services
+  co-delivery (FMR Table 5 Y, NESO Y-SD; new overlay). A local-flex award's direction is unknown, so DFS × LF
+  resolves to jump, with a direction data ask; the allocator bars an admitted DFS inside the award windows and
+  leaves it live elsewhere (all year still, when BM or DC/DM/DR holds the unit, as they are exclusive with DFS).
+  `stacking_rules_table` stays 1.0.0 (never released off this branch); its hash is re-pinned.
+- **Reason.** The WIP applied the NESO list only where it loosened a cell, which is cherry-picking: the same
+  source cited as authoritative for DFS × CM says Y-SD for the DSO services, and D95's `dfs_x_dno_flex` rule
+  already reads it that way. The FMR is a minimum every SO must enable (section 2.2) and SOs must report
+  variations (section 3.2); the SO's own list states what it operates today. Re-verified on 2026-11-30: the
+  FMR-RSR page and all five PDFs return byte-identical to the SHA-256 recorded in `RETRIEVALS`, and an
+  independent re-parse of Tables 3 to 5 agrees with the transcription cell by cell for the 14 sub-markets.
+- **Alternatives considered.** Overlays loosen only (rejected: inconsistent use of one source); the FMR alone
+  (rejected: ignores the DFS SO's own published restriction and contradicts D95).
+- **Consequences.** v1 never admits DFS, so no v1 number moves. `test_the_dfs_overlays_are_cited_and_state_neso_s_own_cell`,
+  `test_an_admitted_dfs_takes_turns_with_a_local_flex_award`, `test_the_table_agrees_with_every_d95_gate_rule`
+  (now checks D95's `permitted_same_direction` pairs carry Y-SD co-delivery, co-deliver when both directions are
+  known and jump with a data ask when one is not).
+
+### D228 — An independent oracle audits the schedule: "no MW sold twice" is checked, not assumed
+
+- **Date:** 2026-11-27
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (delegation DEL-2026-11-25-1,
+  WP-SIZE-03). Executed for Olly. It is not the owner's own words. The number is a branch placeholder,
+  renumbered at merge.
+- **Decision.** `gridq.underwriting.stacking.audit_schedule` re-reads the allocation's windows and the solved
+  schedule and, per half-hour, checks: up, `discharge + export − charge + contracted kW + Σ held up ≤ envelope`;
+  down, `charge − discharge − export + Σ held down ≤ envelope`; no two sales that may only jump, or are exclusive,
+  both hold MW, and no held sale holds MW inside a local-flex award window it may only take turns with; no DFS
+  price in a barred half-hour; no export in a barred half-hour. "Sold twice" means two exclusive claims on one MW
+  in one period; cited co-delivery (the same MW paid by two counterparties where the rules enable it) is not a
+  double sale.
+- **Reason.** The acceptance criterion must fail if the compiler or the allocator is wrong, so it cannot be
+  checked by the code that builds the constraint.
+- **Alternatives considered.** Asserting the LP rows exist (tests the builder, not the outcome); a property test
+  over random schedules (no solver in the loop).
+- **Consequences.** `tests/test_stacking_exclusivity.py::test_acceptance_no_mw_is_sold_twice_in_any_period`
+  audits a real MILP; `test_the_oracle_catches_the_double_sale_the_default_dispatch_makes` proves the audit
+  fails the plain registry's dispatch on the same site. Mutation tests (added 2026-11-30) break one link at a
+  time and re-solve: the compiler dropping every hold row, dropping the down row, the solver ignoring sale bars
+  (`test_a_broken_constraint_is_caught_by_the_audit`), the allocator ranking BM above the award
+  (`test_an_allocator_that_ignores_the_award_is_caught`), and single-half-hour edits to the compliant schedule
+  (`test_the_audit_sees_a_single_half_hour_double_sale`); each is reported by the audit.
+
+### D227 — The post-pass prices each held sale on the MW the dispatch held; D100 is retired
+
+- **Date:** 2026-11-27
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (delegation DEL-2026-11-25-1,
+  WP-SIZE-03). Executed for Olly. It is not the owner's own words. The number is a branch placeholder,
+  renumbered at merge.
+- **Decision.** `UnderwritingEngine` owns a `StackingEnforcer`; `_price_stacking` replaces D100's
+  `_hold_shared_budget`. For each priced Balancing Mechanism or DC/DM/DR stream, it looks up the allocation
+  handed out at the result's `selected_power_kw`, and scales revenue and cost by
+  `f = Σ w·held ÷ Σ w·claim`, where `w` is (days of that month and weekday in the metered period, else the 2025
+  calendar) × segment seconds. The arithmetic and the allocation are written on the stream; the default
+  valuation's D57 note stays below `DEFAULT_NOTES_DELIMITER`. `f = 0` is EXCLUDED at GBP 0. It fails closed to
+  CONDITIONAL when no allocation was handed out at that power, when the compiler cut a hold
+  (`HOLD_CUT_PREFIX`), or when the allocator claims no MW for a stream the valuation priced. The basis gains
+  `stacking_table_version` and `stacking_table_hash` (validated against the installed table, so in
+  `input_hash`), its note states the enforcement, the D100 sentence and the DFS KNOWN LIMITATION are removed,
+  and the plug-in goes to 1.1.0.
+- **Reason.** D100 demoted the whole stream because the held MW was not on the result. It now is, on the
+  allocation the dispatch was built with, so the honest figure is the held share, not zero and not the full
+  claim.
+- **Alternatives considered.** Reading the held MW back from the schedule (the schedule has no per-sale field;
+  a CORE schema change); keeping D100 beside the new pass (it would demote streams that are now enforced).
+- **Consequences.** `tests/test_underwriting_basis_v1.py::test_held_sales_are_priced_on_the_mw_the_dispatch_held`,
+  `test_a_dispatch_not_built_with_the_allocation_fails_closed`,
+  `test_a_priced_sale_the_allocation_claims_nothing_for_fails_closed`. The test stub now resolves the gated
+  seam at its selected power, as every production solver does.
+
+### D226 — Enforcement is in the solver: stacking holds, a down reserve row and sale bars (library 1.2.0)
+
+- **Date:** 2026-11-27
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (delegation DEL-2026-11-25-1,
+  WP-SIZE-03). Executed for Olly. It is not the owner's own words. The number is a branch placeholder,
+  renumbered at merge.
+- **Decision.** `gridq.underwriting.stacking.allocate` cuts the year into month × weekday × segment cells (the
+  segment edges are midnight and every award window's start and end), groups them by the set of awards active
+  (the signature), and allocates held sales per signature in priority order. Each held sale emits
+  `stacking_hold_up` and `stacking_hold_down` descriptors (payload `None` where it holds nothing at that
+  candidate) with ids that depend on the site only (`stacking_hold_<stream>_<dir>_<base|lf_sha8>`), so the
+  per-candidate re-resolution always finds the slot. A barred sale emits a `sale_bar` (DFS all year;
+  wholesale export in the windows of a sale it may only jump with). Every evidence-gated stream carries the
+  whole set; the seam keeps the first copy. Constraint library 1.2.0 (a minor on WP-SIZE-11's 1.1.0, which
+  stays as released; the branch's own pre-merge "1.1.0" was never merged and is retired) adds `commitment_stacking_hold` (holds
+  summed into the up reserve row and a new `availability_reserve_aggregate_down` row; holds are subordinate
+  to contracts and the site's own obligation and a cut is warned with `HOLD_CUT_PREFIX`) and
+  `commitment_sale_bar` (`sale_bar_mask`, read by `milp_solver` to zero the DFS price and fix export at zero).
+  With no such descriptor every model is byte-identical.
+- **Reason.** A stacking rule enforced only at valuation lets the dispatch spend MW the result has sold.
+  Fixed holds keep the MILP linear and the CORE edit to two guarded lines.
+- **Alternatives considered.** Co-optimising each sale's held MW as a decision variable priced in the
+  objective (the stronger form; it needs every sale's rate in the CORE objective and a schedule field per sale,
+  so it is handed to WP-SIZE-06/09 with the energy-sustainability rows). Demoting at valuation only (D100).
+- **Consequences.** Stated limitations, on every allocation: held MW's stored-energy sustainability
+  (WP-SIZE-06), import-headroom deliverability of a downward hold (WP-SIZE-09), and a local-flex award's
+  direction (held upward, as compiled; a data ask). `_releases.RELEASES["1.2.0"]` records the hash.
+
+### D225 — Which sales are present: contracts by declaration, market sales by admission
+
+- **Date:** 2026-11-27
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (delegation DEL-2026-11-25-1,
+  WP-SIZE-03). Executed for Olly. It is not the owner's own words. The number is a branch placeholder,
+  renumbered at merge.
+- **Decision.** Local flexibility is present wherever the site declares an award: its windows bind whether
+  or not the basis admits its GBP. The Balancing Mechanism, DC/DM/DR and DFS are present only where the
+  evidence gate admits them. Wholesale export is always present, because the export overlay always runs. The
+  Capacity Market co-delivers with every sale, so it constrains nothing. A sale the basis does not admit never
+  shapes the dispatch: DFS outside the floor is barred all year. A held sale claims the valuation's own volume
+  (`sellable_volume_mw` at the D57 portfolio aggregate, untruncated, so it can only hold more), and only when the
+  site records a consented agreed rate; otherwise it claims nothing.
+- **Reason.** Presence must not depend on the candidate (the ids would differ between candidates), and a sale
+  the floor excludes must not earn inside the dispatch (the WP-UW-01 KNOWN LIMITATION).
+- **Alternatives considered.** Presence by claim > 0 (candidate-dependent); barring DFS only in its called
+  periods when unadmitted (it would still shape the battery's state of charge around them).
+- **Consequences.** `test_dfs_outside_the_floor_never_shapes_the_dispatch`,
+  `test_the_underwriting_dispatch_pays_no_dfs_price`, `test_ids_are_candidate_independent`.
+
+### D224 — A pair takes the most permissive stacking form the table enables; silence is not permission
+
+- **Date:** 2026-11-27
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (delegation DEL-2026-11-25-1,
+  WP-SIZE-03). Executed for Olly. It is not the owner's own words. The number is a branch placeholder,
+  renumbered at merge.
+- **Decision.** For each pair, the effective status per mode is the most restrictive cell over both table
+  orientations and every mapped sub-market, replaced only by a cited overlay (D229). The relation is co-delivery if
+  co-delivery is enabled, else split if splitting is, else jump if jumping is, else exclusive. `Y-SD` enables a
+  form only when both directions are known and equal. Blank, `N` and `N/A` do not enable it (as D95), and a blank
+  cell that decided a pair carries a data ask. Priority when MW is contested is CM > local flex > DC/DM/DR > BM >
+  DFS > wholesale (breach cost; never a price). Resulting relations: CM co-delivers with all; LF × BM,
+  LF × DC, LF × WM, LF × DFS (D229) and DFS × WM jump; DC × BM, DC × WM and BM × WM split; BM × DFS and
+  DC × DFS are exclusive.
+- **Reason.** The FMR is a minimum System Operators must enable; GridQ may not assume a discretionary
+  permission no one has granted.
+- **Alternatives considered.** Majority over sub-markets; treating a blank as permitted.
+- **Consequences.** `test_every_pair_resolves_to_its_decided_relation_in_both_orders`,
+  `test_a_blank_cell_that_decides_a_pair_carries_a_data_ask`, `test_the_table_agrees_with_every_d95_gate_rule`
+  (FMR-RSR v3.0 answers D95's open DFS × DC/DM/DR ask: neither jumping nor splitting is enabled; the next
+  rule-table version can retire that data ask).
+
+### D223 — GridQ's sales map onto FMR-RSR sub-markets; a local-flex award is SA-OU, direction unknown
+
+- **Date:** 2026-11-27
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (delegation DEL-2026-11-25-1,
+  WP-SIZE-03). Executed for Olly. It is not the owner's own words. The number is a branch placeholder,
+  renumbered at merge.
+- **Decision.** BM → BM; DC/DM/DR → DC, DM and DR (most restrictive); DFS → DFS; CM → CM; WHOLESALE_P415 → WM;
+  LOCAL_FLEX_PICLO → SA-OU (2&15) and SA-OU (DA&WA) (most restrictive). Directions: CM, DFS and WM up; BM and DC
+  both; local flex unknown.
+- **Reason.** An award is availability held through fixed contract windows with utilisation on call, which is
+  the FMR's Scheduled Availability + Operational Utilisation. The award record states neither its product nor
+  its direction, so neither is assumed.
+- **Alternatives considered.** VA-OU or OU (the record cannot tell them apart; SA-OU is the more restrictive
+  read for the pairs that matter).
+- **Consequences.** A DNO data ask for each award's product and direction (`UNKNOWN_ASKS`).
+
+### D222 — `stacking_rules_table` 1.0.0 is a transcription of Elexon FMR-RSR v3.0, with a NESO DFS overlay
+
+- **Date:** 2026-11-27
+- **Author:** Fable 5.2, under the owner's delegation of design decisions (delegation DEL-2026-11-25-1,
+  WP-SIZE-03). Executed for Olly. It is not the owner's own words. The number is a branch placeholder,
+  renumbered at merge.
+- **Decision.** New module `gridq.underwriting.stacking_table`: Tables 3 to 5 of the Market Facilitator's
+  Flexibility Market Rule FMR-RSR "Revenue Stacking Requirements" v3.0 (released 12/05/2026, effective
+  11/06/2026; sections 1 to 4 legally binding), transcribed cell by cell for the 14 sub-markets GridQ's sales map
+  to, plus the overlays of NESO's DFS Stacking List v.2 (DFS × CM co-delivery Y-SD, with DFS rule 4.7.8(a);
+  DFS × DSO services co-delivery Y-SD, D229). Each
+  cited passage is a `SourceQuote` (retrieved 2026-11-27); every source document's retrieval is recorded with its
+  SHA-256 (`RETRIEVALS`). The whole table is hashed (`STACKING_TABLE_HASH`) and stated on the basis.
+  `gridq.underwriting.rules` is not edited, so `RULE_TABLE_HASH` is unchanged.
+- **Reason.** The FMR is the one binding, public, current statement of what every System Operator must
+  enable, across NESO's and the DSOs' markets. NESO's 2022 BOA/frequency-response note is older and narrower.
+- **Alternatives considered.** Per-market NESO documents only (no DSO coverage); the ENA Primacy Rules (not
+  retrieved: referenced by the ENA Flexibility Services Standard Agreement v3.0 but not published with it).
+- **Consequences.** Not transcribed, held as asks (binding data rule): Piclo's platform terms, the ENA Primacy
+  Rules (the ENA's copy of the agreement refused the request, HTTP 403), each award's product and direction, and
+  confirmation that v3.0 is current. `test_the_transcription_matches_the_published_cells`,
+  `test_every_rule_cites_its_source_with_url_version_clause_and_retrieval`, `test_the_table_is_hashed_and_pinned`,
+  `test_the_underwriting_rule_table_is_untouched`.
+
 ### D221 — No envelope, no change: nothing is compiled, shown byte for byte
 
 - **Date:** 2026-11-27
@@ -3511,6 +3860,9 @@ Decision log. Newest first. Each entry: **date · decision · reason · alternat
   exists. None does, so `gridq.underwriting.engine.D57_BUDGET_NOTE_PREFIX` copies the literal prefix; requesting a
   constant is an open item. Tests: `test_shared_power_budget_is_held_out_of_the_floor` (three cases),
   `test_one_budget_sharing_stream_is_not_held_for_the_budget`.
+- **Superseded (2026-11-27)** by D227: WP-SIZE-03 enforces the stacking rules in the solver and the
+  post-pass prices each held sale on the MW the dispatch held. `_hold_shared_budget` and its two tests are
+  removed.
 
 ### D99 — The basis lives in a non-CORE package loaded through `gridq.extensions.load_plugin`
 
