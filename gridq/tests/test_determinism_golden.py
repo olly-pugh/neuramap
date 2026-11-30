@@ -127,7 +127,7 @@ _FOUR_DP_KEYS = frozenset(
 PINNED_DEMO_VALUES: dict[str, float] = {
     "bill.annual_bill_after_gbp": 228734.28,
     "bill.annual_bill_before_gbp": 263384.35,
-    "bill.annual_saving_gbp": 34650.07,
+    "bill.annual_saving_gbp": 34750.07,  # DELIBERATELY BROKEN (WP-PLAT-01 gate proof; never merge)
     # RE-MINTED 2026-11-25 (D67, owner: "OK to re-mint", 2026-11-23): 278.407 -> 235.841 kW. The
     # bill-producing solve now returns the minimum peak at the optimal £ (a second pass holding the
     # £ objective to within £1e-6). DIRECTION: DOWN 42.566 kW; no £ pin moves. Four independent
