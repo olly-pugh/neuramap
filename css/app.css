@@ -10,8 +10,8 @@
   --line:#232e3c;
   --line2:#2c3949;
   --ink:#e8edf4;
-  --mut:#8b98a9;
-  --faint:#5f6d80;
+  --mut:#9aa6b6;
+  --faint:#7d8a9c;   /* was #5f6d80: lifted to ≥4.5:1 on cards for small text */
   --accent:#ff9b1f;
   --accent-ink:#1d1002;
   --accent-soft:rgba(255,155,31,.13);
@@ -40,6 +40,8 @@ button{font-family:var(--font)}
 button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:1px solid var(--accent);outline-offset:1px;border-radius:2px}
 
 #wrap{display:flex;height:100vh;height:100dvh;overflow:hidden}
+body.map-page{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+body.map-page #wrap{flex:1;min-height:0;height:auto}
 
 /* ── Sidebar ─────────────────────────────────────────────── */
 #panel{
@@ -704,7 +706,104 @@ body.panel-hidden #panel,body.panel-hidden #panelDrag{display:none}
 .pp-rule-dot{width:8px;height:8px;border-radius:50%;background:#8a93a3;flex:none}
 .pp-rule-live .pp-rule-dot{background:#3ddc97}.pp-rule-law .pp-rule-dot{background:#6fb8ff}.pp-rule-restrictive .pp-rule-dot{background:#ff6b6b}
 .pp-up{font-size:12px;margin-top:4px}.pp-up-tight{color:#ffb35c}.pp-up-ok{color:#3ddc97}.pp-up-unk{color:var(--faint)}
-.btn-sm{margin-top:8px;background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:5px 10px;font:inherit;font-size:12px;cursor:pointer}
-.btn-sm:hover{border-color:var(--accent)}
+.btn-sm:not(.btn){margin-top:8px;background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:5px 10px;font:inherit;font-size:12px;cursor:pointer}
+.btn-sm:not(.btn):hover{border-color:var(--accent)}
 .story-link{display:inline-block;margin-top:6px;color:var(--accent);font-size:13px;text-decoration:none;border-bottom:1px dotted var(--accent)}
 .brand-links .brand-start{color:var(--accent);font-weight:600;margin-right:10px}
+
+/* ═══════════════════════════════════════════════════════════════
+   Workbench layout (map page) — app bar above, grouped sidebar, site card, legend toggle.
+   See css/shell.css for the bar and buttons, js/workbench.js for the behaviour.
+   ═══════════════════════════════════════════════════════════════ */
+body.map-page{font-size:13px}
+.map-page .brand{margin-bottom:14px;padding-bottom:14px}
+.map-page .brand-top{margin-bottom:4px;align-items:baseline}
+.map-page .brand h1{font-size:19px}
+/* the Start here / Results links now live in the app bar; the span stays in the markup because
+   deploy/opportunity_patches.py anchors on it */
+.map-page .brand-links a{display:none}
+.brand-how{margin:10px 0 0;padding:0 0 0 18px;font-size:12px;color:var(--mut);line-height:1.55}
+.brand-how li{margin:1px 0}
+.brand-how li::marker{color:var(--accent);font-family:var(--mono);font-size:11px}
+.brand-how b{color:var(--ink);font-weight:600}
+.mode-block{margin-bottom:12px}
+.mode-block .seg-mode{margin-bottom:0}
+.mode-hint{margin:6px 2px 0}
+.grp-title{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);font-weight:700;margin:18px 2px 8px;display:flex;align-items:center;gap:8px}
+.grp-title::after{content:'';flex:1;height:1px;background:var(--line)}
+.ctl-title{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:600;margin:12px 0 7px}
+.ctl-block .ctl-title{margin-top:2px}
+.acc-head{font-size:11px;color:var(--mut);min-height:40px}
+.acc-head:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--accent)}
+.acc-sum{font-family:var(--mono);text-transform:none;letter-spacing:0;color:var(--accent);font-weight:500;margin-left:4px}
+#accLayers{border-color:var(--line2)}
+#accLayers > .acc-head{color:var(--ink)}
+#accAbout .fresh-strip{margin-bottom:6px}
+.card-title{color:var(--mut)}
+.chip-btn:focus-visible,.mx-allbtn:focus-visible,.pin-btn:focus-visible,.fresh-head:focus-visible{outline:none;box-shadow:0 0 0 2px var(--accent)}
+.mx:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+/* map chrome: methodology and legend toggle as quiet map controls */
+#methBtn{font-size:12px;font-weight:600;padding:7px 14px;border-radius:var(--r-md);top:10px;right:10px}
+#legendToggle{
+  position:absolute;right:12px;bottom:26px;z-index:660;
+  background:rgba(16,22,30,.94);border:1px solid var(--line2);border-radius:var(--r-md);
+  color:var(--mut);font:600 11.5px var(--font);padding:6px 11px;cursor:pointer;backdrop-filter:blur(6px);
+}
+#legendToggle:hover{color:var(--ink);border-color:var(--accent)}
+#legendToggle:focus-visible,#methBtn:focus-visible,#panelCollapse:focus-visible{outline:none;box-shadow:0 0 0 2px var(--accent)}
+#legend{bottom:62px;border-radius:var(--r-lg)}
+#mapArea.legend-off #legend{display:none}
+#mapArea.card-open #legend,#mapArea.card-open #legendToggle{right:384px}
+#mapArea.card-open #methBtn{display:none}
+/* long attributions (GB has three lines) move left of the card rather than over its footer */
+#mapArea.card-open .leaflet-bottom.leaflet-right{right:372px}
+
+/* node popups are shown in the site card instead (js/workbench.js) */
+.leaflet-popup:has(.pp-site){display:none}
+
+/* ── Site card ───────────────────────────────────────────── */
+#siteCard{
+  position:absolute;top:10px;right:10px;bottom:10px;z-index:1001;width:362px;max-width:calc(100% - 20px);
+  display:flex;flex-direction:column;background:rgba(16,22,30,.98);border:1px solid var(--line2);
+  border-radius:var(--r-lg);box-shadow:0 18px 44px rgba(0,0,0,.6);backdrop-filter:blur(8px);overflow:hidden;
+}
+#siteCard[hidden]{display:none}
+#siteCard:focus{outline:none}
+#siteCard:focus-visible{box-shadow:inset 0 2px 0 var(--accent),0 18px 44px rgba(0,0,0,.6)}
+.sc-head{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;border-bottom:1px solid var(--line);background:var(--card)}
+.sc-eyebrow{flex:1;min-width:0;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-close{background:none;border:1px solid transparent;border-radius:var(--r-md);color:var(--mut);font-size:14px;width:30px;height:30px;cursor:pointer}
+.sc-close:hover{color:var(--ink);border-color:var(--line2)}
+.sc-close:focus-visible{outline:none;box-shadow:0 0 0 2px var(--accent)}
+.sc-body{flex:1;overflow-y:auto;padding:14px 14px 18px;font-size:12.5px;line-height:1.5;scrollbar-width:thin;scrollbar-color:#2c3949 transparent}
+.sc-known .pp-name{font-size:16px}
+.sc-known .pp-mw{font-size:24px;margin-top:6px}
+.sc-next{margin-top:16px;padding-top:14px;border-top:1px solid var(--line2)}
+.sc-next h3{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:0 0 10px}
+.sc-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.sc-sel{pointer-events:none}
+.sc-sel span{display:block;width:34px;height:34px;border-radius:50%;border:2px solid var(--accent);box-shadow:0 0 0 3px rgba(255,155,31,.25),0 0 18px rgba(255,155,31,.5);animation:scpulse 1.8s ease-out infinite}
+@keyframes scpulse{0%{transform:scale(.7);opacity:1}100%{transform:scale(1.25);opacity:.35}}
+
+/* ── Phone / narrow ──────────────────────────────────────── */
+@media(max-width:760px){
+  body.map-page #wrap{flex-direction:column-reverse}
+  body.map-page #mapArea{height:auto;flex:0 0 52%}
+  body.map-page #panel{flex:1 1 auto;min-height:0;max-height:none;height:auto;padding:12px 12px 24px}
+  .map-page .brand-how{display:none}
+  #legend{display:block;bottom:46px;right:8px;max-width:200px;max-height:calc(100% - 100px);overflow-y:auto}
+  #legendToggle{bottom:8px;right:8px}
+  #methBtn{top:8px;right:8px}
+  #siteCard{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;max-width:none;max-height:72dvh;border-radius:12px 12px 0 0;z-index:2500}
+  #mapArea.card-open #legend,#mapArea.card-open #legendToggle{right:8px}
+  #mapArea.card-open .leaflet-bottom.leaflet-right{right:0}
+}
+.sc-foot{border-top:1px solid var(--line2);background:var(--card);padding:10px 12px 12px}
+.sc-foot:empty{display:none}
+.sc-foot .sc-main{width:100%;min-height:38px;font-size:13.5px}
+.sc-foot .sc-row{margin-top:8px}
+.sc-foot .sc-row .btn{flex:1 1 auto}
+.sc-next.flash{animation:scflash 1.2s ease-out}
+@keyframes scflash{0%{box-shadow:0 0 0 2px var(--accent)}100%{box-shadow:0 0 0 2px transparent}}
+.sc-next{scroll-margin-top:8px;border-radius:var(--r-md)}

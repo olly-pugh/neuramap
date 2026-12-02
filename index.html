@@ -11,21 +11,45 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"
  integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous" referrerpolicy="no-referrer">
 <link rel="icon" type="image/png" href="assets/neura-mark.png">
-<link rel="stylesheet" href="css/app.css?v=28">
+<script>
+/* First visit from outside the site, with no deep link: land on the workbench overview.
+   Returning visitors, in-site navigation and every #cc=/#line=/#view=/#methodology link go straight to the map. */
+(function () {
+  try {
+    if (location.hash) return;
+    var r = document.referrer, same = false;
+    try { same = !!r && new URL(r).origin === location.origin; } catch (e) {}
+    if (same) return;
+    var seen = null;
+    try { seen = localStorage.getItem('nm_seen_overview'); } catch (e) {}
+    if (seen) return;
+    location.replace('overview.html');
+  } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="css/shell.css?v=1">
+<link rel="stylesheet" href="css/app.css?v=29">
 </head>
-<body>
+<body class="map-page">
+<header id="nmBar" data-active="map" data-main="panel"></header>
+<script src="js/config.js?v=1"></script>
+<script src="js/shell.js?v=1"></script>
 <div id="wrap">
 
  <!-- ═══════════════ SIDEBAR ═══════════════ -->
- <aside id="panel">
+ <aside id="panel" aria-label="Map controls" tabindex="-1">
 
   <header class="brand">
    <div class="brand-top">
-    <img class="brand-word" src="assets/neura-wordmark-white.png" alt="Neura Energy" height="24">
+    <h1>OpportunityMap</h1>
     <span class="brand-links"><a href="story.html" class="brand-start">Start here</a><a href="results.html">Results ↗</a><span class="brand-rev num" id="revChip">v1.0 · data 2026-07</span></span>
    </div>
-   <h1>OpportunityMap</h1>
    <p class="brand-tag">European grid connection atlas — where large loads can plug in, node by node.</p>
+   <ol class="brand-how">
+    <li>Search a substation, or switch layers on under <b>Layers</b>.</li>
+    <li>Click a node for its <b>site card</b>: what we know, and next steps.</li>
+    <li>Use <b>Neura funnel</b> to screen nodes for a target load.</li>
+   </ol>
   </header>
 
   <div class="searchbox">
@@ -35,20 +59,95 @@
    <div id="searchResults" role="listbox"></div>
   </div>
 
-  <div class="kpis" id="kpis"></div>
-  <div class="kpi-ctl" id="availCtl" hidden>
-   <span class="lbl">Uptime</span>
-   <input type="range" id="availSlider" min="0" max="5" step="1" value="3" aria-label="Required uptime — share of hours fully served">
-   <b class="num" id="availLabel">99.9%</b><span class="lbl">of hours fully served</span>
+  <div class="mode-block">
+   <div class="seg seg-mode" id="modeSeg" role="group" aria-label="Map mode">
+    <button data-mode="explore" class="on">Raw data</button>
+    <button data-mode="deal">Neura funnel</button>
+   </div>
+   <p class="note mode-hint" id="modeHint">Raw data: every published layer, switched on per market in the matrix below.</p>
   </div>
 
-  <div class="seg seg-mode" id="modeSeg" role="group" aria-label="Map mode">
-   <button data-mode="explore" class="on">Raw data</button>
-   <button data-mode="deal">Neura funnel</button>
-  </div>
+  <section class="card deal-card" id="dealCard" hidden>
+   <div class="card-title">Firming deal screen <span class="card-hint">flexible connection + BESS</span></div>
+   <div class="deal-grid">
+    <span class="lbl">Target load</span>
+    <div class="seg seg-sm" id="dtarget">
+     <button data-mw="20">20</button><button data-mw="50" class="on">50</button>
+     <button data-mw="100">100</button><button data-mw="250">250</button>
+     <span class="seg-unit">MW</span>
+    </div>
+    <span class="lbl">Battery</span>
+    <div class="seg seg-sm" id="ddur">
+     <button data-h="2">2 h</button><button data-h="4">4 h</button><button data-h="8" class="on">8 h</button>
+    </div>
+    <span class="lbl">Colour by</span>
+    <div class="seg seg-sm" id="dcolor">
+     <button data-c="fit" class="on">Fit score</button><button data-c="raw">Raw headroom</button>
+    </div>
+   </div>
+   <div class="deal-stats" id="dealStats"></div>
+   <div class="rank-hdr">
+    <span class="rank-title" style="margin:0">Top opportunities</span>
+    <select id="dmarket" class="pipe-stage" aria-label="Market filter"><option value="ALL">All markets</option></select>
+   </div>
+   <div id="dealRank" class="rank"></div>
+   <button class="chip-btn" id="screenCsvBtn">Export full screen CSV (top 500)</button>
+   <p class="note">Score blends firming-gap economics (can a right-sized battery bridge target vs headroom), connectivity (fibre &amp; interconnection proximity), voltage class, queued-demand pressure within 30&nbsp;km, and industrial land within 3&nbsp;km. Flexible connection + firming ≈ <b>12–18 months to power</b> vs 5–7 years conventional.</p>
+   <p class="note">System-level firmable totals in the Europe-wide capacity tiles (under Analysis) come from chronological battery simulation on measured 2025 load (see tile tooltips). Per-node screening below still sizes the battery to the target-vs-headroom gap.</p>
+  </section>
 
-  <section class="acc open" id="accLoadGrowth" hidden>
+  <section class="card" id="pipeCard" hidden>
+   <div class="card-title">Pipeline <span class="card-hint" id="pipeCount"></span></div>
+   <div id="pipeList"></div>
+   <button class="chip-btn" id="csvBtn">Export CSV</button>
+  </section>
+
+  <section class="acc open" id="accLayers">
    <button class="acc-head" aria-expanded="true">
+    <span class="acc-label">Layers</span>
+    <svg class="chev" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2.5 1.5 7 5 2.5 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+   </button>
+   <div class="acc-body">
+    <section class="ctl-block" id="thrBlock">
+     <div class="ctl-title">Headroom filter</div>
+     <div class="seg" id="thr" role="group" aria-label="Minimum MW filter">
+      <button data-t="0">All</button><button data-t="5" class="on">≥5</button><button data-t="50">≥50</button>
+      <button data-t="100">≥100</button><button data-t="250">≥250</button><button data-t="500">≥500</button>
+     </div>
+    </section>
+    <div class="ctl-title">Coverage — layers × markets <button class="mx-allbtn" id="matrixAllBtn" type="button">Select all</button></div>
+    <div id="matrixWrap"><table id="matrixTbl"><thead id="matrixHead"></thead><tbody id="matrixBody"></tbody></table></div>
+    <div id="linemode" hidden>
+     <div class="inline-ctl">
+      <span class="lbl">Colour lines by</span>
+      <div class="seg seg-sm" id="lm"><button data-lm="volt" class="on">Voltage class</button><button data-lm="avail">Nearby headroom</button></div>
+     </div>
+     <p class="note">Operators don't publish live per-line flows. “Nearby headroom” paints each line with the strongest node headroom within 12&nbsp;km.</p>
+    </div>
+    <label class="tog" style="margin-top:8px"><input type="checkbox" id="tTelco" checked><span class="tog-ui"></span>Connectivity — fibre · interconnection · subsea</label>
+   </div>
+  </section>
+
+  <h2 class="grp-title">Analysis</h2>
+
+  <section class="acc" id="accKpis">
+   <button class="acc-head" aria-expanded="false">
+    <span class="acc-label">Europe-wide capacity — system level <span class="acc-sum num" id="kpiSum"></span></span>
+    <svg class="chev" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2.5 1.5 7 5 2.5 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+   </button>
+   <div class="acc-body">
+    <div class="kpis" id="kpis"></div>
+    <div class="kpi-ctl" id="availCtl" hidden>
+     <span class="lbl">Uptime</span>
+     <input type="range" id="availSlider" min="0" max="5" step="1" value="3" aria-label="Required uptime — share of hours fully served">
+     <b class="num" id="availLabel">99.9%</b><span class="lbl">of hours fully served</span>
+    </div>
+    <p class="note">System-level screening figures; hover a tile for its method. Not additive with nodal headroom.</p>
+   </div>
+  </section>
+
+  <section class="acc" id="accLoadGrowth" hidden>
+   <button class="acc-head" aria-expanded="false">
     <span class="acc-label">Load growth — how much new load the grid can take if it flexes</span>
     <svg class="chev" viewBox="0 0 10 10" width="10" height="10"><path d="M2.5 1.5 7 5 2.5 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
    </button>
@@ -82,69 +181,23 @@
    </div>
   </section>
 
-  <section class="card deal-card" id="dealCard" hidden>
-   <div class="card-title">Firming deal screen <span class="card-hint">flexible connection + BESS</span></div>
-   <div class="deal-grid">
-    <span class="lbl">Target load</span>
-    <div class="seg seg-sm" id="dtarget">
-     <button data-mw="20">20</button><button data-mw="50" class="on">50</button>
-     <button data-mw="100">100</button><button data-mw="250">250</button>
-     <span class="seg-unit">MW</span>
-    </div>
-    <span class="lbl">Battery</span>
-    <div class="seg seg-sm" id="ddur">
-     <button data-h="2">2 h</button><button data-h="4">4 h</button><button data-h="8" class="on">8 h</button>
-    </div>
-    <span class="lbl">Colour by</span>
-    <div class="seg seg-sm" id="dcolor">
-     <button data-c="fit" class="on">Fit score</button><button data-c="raw">Raw headroom</button>
-    </div>
-   </div>
-   <div class="deal-stats" id="dealStats"></div>
-   <div class="rank-hdr">
-    <span class="rank-title" style="margin:0">Top opportunities</span>
-    <select id="dmarket" class="pipe-stage" aria-label="Market filter"><option value="ALL">All markets</option></select>
-   </div>
-   <div id="dealRank" class="rank"></div>
-   <button class="chip-btn" id="screenCsvBtn">Export full screen CSV (top 500)</button>
-   <p class="note">Score blends firming-gap economics (can a right-sized battery bridge target vs headroom), connectivity (fibre &amp; interconnection proximity), voltage class, queued-demand pressure within 30&nbsp;km, and industrial land within 3&nbsp;km. Flexible connection + firming ≈ <b>12–18 months to power</b> vs 5–7 years conventional.</p>
-   <p class="note">System-level firmable totals in the tiles above come from chronological battery simulation on measured 2025 load (see tile tooltips). Per-node screening below still sizes the battery to the target-vs-headroom gap.</p>
-  </section>
-
-  <section class="card" id="pipeCard" hidden>
-   <div class="card-title">Pipeline <span class="card-hint" id="pipeCount"></span></div>
-   <div id="pipeList"></div>
-   <button class="chip-btn" id="csvBtn">Export CSV</button>
-  </section>
-
-
-  <div class="fresh-strip" id="freshStrip">
-   <button class="fresh-head" id="freshToggle" aria-expanded="false">
-    <span id="freshSummary">Data freshness</span>
-    <svg class="chev" viewBox="0 0 10 10" width="9" height="9"><path d="M2.5 1.5 7 5 2.5 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <section class="acc" id="accCorridor">
+   <button class="acc-head" aria-expanded="false">
+    <span class="acc-label">Site finder — industrial land near capacity</span>
+    <svg class="chev" viewBox="0 0 10 10" width="10" height="10"><path d="M2.5 1.5 7 5 2.5 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
    </button>
-   <div class="fresh-body" id="freshBody"></div>
-  </div>
-
-  <section class="card">
-   <div class="card-title">Headroom filter</div>
-   <div class="seg" id="thr" role="group" aria-label="Minimum MW filter">
-    <button data-t="0">All</button><button data-t="5" class="on">≥5</button><button data-t="50">≥50</button>
-    <button data-t="100">≥100</button><button data-t="250">≥250</button><button data-t="500">≥500</button>
-   </div>
-  </section>
-
-  <section class="card">
-   <div class="card-title">Coverage — layers × markets <button class="mx-allbtn" id="matrixAllBtn" type="button">Select all</button></div>
-   <div id="matrixWrap"><table id="matrixTbl"><thead id="matrixHead"></thead><tbody id="matrixBody"></tbody></table></div>
-   <div id="linemode" hidden>
-    <div class="inline-ctl">
-     <span class="lbl">Colour lines by</span>
-     <div class="seg seg-sm" id="lm"><button data-lm="volt" class="on">Voltage class</button><button data-lm="avail">Nearby headroom</button></div>
+   <div class="acc-body">
+    <div id="corridorBox" hidden>
+     <div class="inline-ctl">
+      <span class="lbl">min node MW</span>
+      <div class="seg seg-sm" id="cormw"><button data-cmw="5" class="on">5</button><button data-cmw="20">20</button><button data-cmw="50">50</button><button data-cmw="100">100</button><button data-cmw="250">250</button></div>
+     </div>
+     <p class="note">Industrial &amp; warehouse land (OSM polygons) within <b>3&nbsp;km</b> of a node with published demand headroom, from 5&nbsp;MW distribution substations up to 400&nbsp;kV — the radius is baked into the data. Small pockets are the point: a 5–50&nbsp;MW node next to an industrial estate is a flexible-connection candidate. Sites are ranked closest first, one row per node. Contracted power per building is not publicly searchable anywhere in Europe: use this as a shortlist, then verify through the site's meter / connection records (CUPS in Spain) before assuming spare power.</p>
+     <div id="corridorList"></div>
+     <button class="btn-sm" id="corridorCsv" type="button">Download shortlist (CSV)</button>
     </div>
-    <p class="note">Operators don't publish live per-line flows. “Nearby headroom” paints each line with the strongest node headroom within 12&nbsp;km.</p>
+    <p class="note" id="corridorOff" hidden>Turn on a <b>Candidate sites</b> layer in the coverage matrix above.</p>
    </div>
-   <label class="tog" style="margin-top:8px"><input type="checkbox" id="tTelco" checked><span class="tog-ui"></span>Connectivity — fibre · interconnection · subsea</label>
   </section>
 
   <section class="acc" id="accSpain">
@@ -173,36 +226,27 @@
    </div>
   </section>
 
-  <section class="acc open" id="accCorridor">
-   <button class="acc-head" aria-expanded="true">
-    <span class="acc-label">Site finder — industrial land near capacity</span>
-    <svg class="chev" viewBox="0 0 10 10" width="10" height="10"><path d="M2.5 1.5 7 5 2.5 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <h2 class="grp-title">Reference</h2>
+
+  <section class="acc" id="accAbout">
+   <button class="acc-head" aria-expanded="false">
+    <span class="acc-label">Reading the map · data freshness</span>
+    <svg class="chev" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2.5 1.5 7 5 2.5 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
    </button>
    <div class="acc-body">
-    <div id="corridorBox" hidden>
-     <div class="inline-ctl">
-      <span class="lbl">min node MW</span>
-      <div class="seg seg-sm" id="cormw"><button data-cmw="5" class="on">5</button><button data-cmw="20">20</button><button data-cmw="50">50</button><button data-cmw="100">100</button><button data-cmw="250">250</button></div>
-     </div>
-     <p class="note">Industrial &amp; warehouse land (OSM polygons) within <b>3&nbsp;km</b> of a node with published demand headroom, from 5&nbsp;MW distribution substations up to 400&nbsp;kV — the radius is baked into the data. Small pockets are the point: a 5–50&nbsp;MW node next to an industrial estate is a flexible-connection candidate. Sites are ranked closest first, one row per node. Contracted power per building is not publicly searchable anywhere in Europe: use this as a shortlist, then verify through the site's meter / connection records (CUPS in Spain) before assuming spare power.</p>
-     <div id="corridorList"></div>
-     <button class="btn-sm" id="corridorCsv" type="button">Download shortlist (CSV)</button>
+    <div class="fresh-strip" id="freshStrip">
+     <button class="fresh-head" id="freshToggle" aria-expanded="false">
+      <span id="freshSummary">Data freshness</span>
+      <svg class="chev" viewBox="0 0 10 10" width="9" height="9"><path d="M2.5 1.5 7 5 2.5 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+     </button>
+     <div class="fresh-body" id="freshBody"></div>
     </div>
-    <p class="note" id="corridorOff" hidden>Turn on a <b>Candidate sites</b> layer in the coverage matrix above.</p>
+    <div class="ctl-title">Reading the map</div>
+    <div class="bar"></div>
+    <div class="legrow"><span>5</span><span>50</span><span>100</span><span>250</span><span>500</span><span>900+</span></div>
+    <p class="note">Bubble area scales with headroom. White ring = 400&nbsp;kV substation, grey = lower voltage. Positions snap to the matched town or substation centroid — indicative. Transmission nodes carry ≥100&nbsp;MW; distribution tops out around 60–140&nbsp;MW.</p>
+    <button class="btn btn-sm" id="methOpen2" type="button">Open full methodology</button>
    </div>
-  </section>
-
-  <section class="card">
-   <div class="card-title">Reading the map</div>
-   <div class="bar"></div>
-   <div class="legrow"><span>5</span><span>50</span><span>100</span><span>250</span><span>500</span><span>900+</span></div>
-   <p class="note">Bubble area scales with headroom. White ring = 400&nbsp;kV substation, grey = lower voltage. Positions snap to the matched town or substation centroid — indicative. Transmission nodes carry ≥100&nbsp;MW; distribution tops out around 60–140&nbsp;MW.</p>
-  </section>
-
-  <section class="card">
-   <div class="card-title">Methodology</div>
-   <p class="note">Every figure on this map has a stated method and an honest limit — headroom vs measured profiles, the firm-power engine, the fit score, what "uptime" means here.</p>
-   <button class="chip-btn" id="methOpen2" style="margin-top:6px">Open full methodology</button>
   </section>
 
   <footer class="foot">
@@ -220,8 +264,17 @@
    <svg viewBox="0 0 16 16" width="14" height="14"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
   <div id="legend"></div>
+  <button id="legendToggle" type="button" aria-expanded="true" aria-controls="legend">Legend</button>
   <div id="toast" hidden></div>
-  <button id="methBtn" title="Methodology">Methodology</button>
+  <button id="methBtn" title="Methodology: sources, methods and limits">Methodology</button>
+  <aside id="siteCard" hidden aria-label="Site card" tabindex="-1">
+   <div class="sc-head">
+    <span class="sc-eyebrow" id="scEyebrow">Site card</span>
+    <button class="sc-close" id="scClose" type="button" aria-label="Close site card">✕</button>
+   </div>
+   <div class="sc-body" id="scBody"></div>
+   <div class="sc-foot" id="scFoot"></div>
+  </aside>
   <div id="methModal" hidden>
    <div class="mm-backdrop"></div>
    <div class="mm-panel meth" role="dialog" aria-modal="true" aria-label="Methodology">
@@ -422,6 +475,8 @@
 <script src="js/app.js?v=26"></script>
 <script src="js/atlas.js?v=2"></script>
 <script src="js/loadgrowth.js?v=6"></script>
+<script src="js/gridq.js?v=1"></script>
+<script src="js/workbench.js?v=1"></script>
 <script>
 window.goatcounter = {
   path: function (p) { return location.hostname + p; }

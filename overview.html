@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Overview — NeuraMap internal workbench · Neura Energy</title>
+<meta name="description" content="Neura's internal workbench: the European grid connection map, GB constraint layers, battery sizing hand-off and build progress.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
+<link rel="icon" type="image/png" href="assets/neura-mark.png">
+<link rel="stylesheet" href="css/shell.css?v=1">
+</head>
+<body class="nm-page">
+<header id="nmBar" data-active="overview" data-main="main"></header>
+<script src="js/config.js?v=1"></script>
+<script src="js/shell.js?v=1"></script>
+
+<main id="main" class="nm-wrap ov" tabindex="-1">
+
+ <section class="ov-hero">
+  <p class="nm-eyebrow">NeuraMap · internal workbench</p>
+  <h1 class="nm-h1">What do you need to do?</h1>
+  <p class="nm-lede">One place for Neura's grid connection map, the GB constraint layers, the battery sizing hand-off and the UK build map. Pick a task below. From any page, the bar at the top or <kbd class="nm-kbd">Ctrl</kbd>/<kbd class="nm-kbd">⌘</kbd>&nbsp;<kbd class="nm-kbd">K</kbd> takes you to any page, briefing section or substation.</p>
+ </section>
+
+ <a class="ov-start" href="story.html">
+  <span class="ov-start-tag">Start here</span>
+  <span class="ov-start-main">
+   <b>New to this? Read the briefing first.</b>
+   <span>Six short sections on how much new load Europe's grids can take if it flexes, where it lands, and who will connect it. Interactive, about five minutes.</span>
+  </span>
+  <span class="ov-start-go" aria-hidden="true">Read the briefing →</span>
+ </a>
+ <nav class="ov-chapters" aria-label="Briefing sections">
+  <a href="story.html#s-peak"><span class="num">01</span>The grid is sized for a few hours a year</a>
+  <a href="story.html#s-map"><span class="num">02</span>Country by country</a>
+  <a href="story.html#s-battery"><span class="num">03</span>Add a battery and the load becomes firm</a>
+  <a href="story.html#s-pockets"><span class="num">04</span>It lands in thousands of small pockets</a>
+  <a href="story.html#s-rules"><span class="num">05</span>Who will say yes</a>
+  <a href="story.html#s-node"><span class="num">06</span>One substation, three answers</a>
+ </nav>
+
+ <section class="nm-sec" aria-labelledby="tasksH">
+  <h2 class="nm-sec-title" id="tasksH">Tasks</h2>
+  <div class="ov-tasks">
+   <a class="ov-task" href="index.html#view=funnel">
+    <span class="ov-task-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8Z"/></svg></span>
+    <b>Find where a large load can connect</b>
+    <span>Screen published demand headroom across ten markets for a target load and battery duration, rank nodes by fit score, and shortlist them to the pipeline.</span>
+    <em>Map · Neura funnel →</em>
+   </a>
+   <a class="ov-task" href="index.html#view=gb">
+    <span class="ov-task-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg></span>
+    <b>Look at a GB node</b>
+    <span>Open Great Britain with its demand nodes and the Neura Atlas constraint layers: DNO curtailment data, NESO boundary forecasts, interconnector flows and wind turn-down. Click a substation for its site card.</span>
+    <em>Map · GB screening →</em>
+   </a>
+   <a class="ov-task" href="sizing.html">
+    <span class="ov-task-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="7" width="16" height="10" rx="1.5"/><path d="M21.5 10.5v3M7 12h6M10 9v6"/></svg></span>
+    <b>Size a battery</b>
+    <span>Hand a site to GridQ, the behind-the-meter battery sizing and underwriting app. From the map, every site card has a "Size a battery here" step.</span>
+    <em>Battery sizing → <span class="nm-chip warn" id="gqChip"><span class="dot"></span>not hosted</span></em>
+   </a>
+   <a class="ov-task" href="progress.html">
+    <span class="ov-task-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21v-6M10 21V9M15 21v-8M20 21V4"/></svg></span>
+    <b>See build progress</b>
+    <span>The Neura UK build map: where the build stands, who owns each work package, the critical path and the gates.</span>
+    <em>Build progress →</em>
+   </a>
+  </div>
+ </section>
+
+ <section class="nm-sec ov-two" aria-label="More">
+  <div>
+   <h2 class="nm-sec-title">Also here</h2>
+   <ul class="ov-links">
+    <li><a href="index.html"><b>Map</b><span>The full European grid connection atlas: every layer, market and analysis panel.</span></a></li>
+    <li><a href="results.html"><b>Results</b><span>Every screened node and asset in one filterable table, with your pipeline and CSV export.</span></a></li>
+    <li><a href="index.html#methodology"><b>Methodology</b><span>Where each figure comes from, how it is computed, and where it stops being reliable.</span></a></li>
+    <li><a href="build-map.html"><b>Build map, standalone</b><span>The generated build map page on its own, without the workbench bar.</span></a></li>
+   </ul>
+  </div>
+  <div>
+   <h2 class="nm-sec-title">Status</h2>
+   <dl class="ov-status">
+    <dt>Map data</dt><dd class="num">v1.0 · data 2026-07</dd>
+    <dt>GB Atlas snapshot</dt><dd class="num" id="stAtlas">—</dd>
+    <dt>Battery sizing</dt><dd id="stGridq">—</dd>
+   </dl>
+   <p class="nm-fine">Internal tool. Figures are screening grade: each one carries its source and method, and none replaces a formal connection request.</p>
+  </div>
+ </section>
+
+</main>
+
+<script>
+(function () {
+  try { localStorage.setItem('nm_seen_overview', '1'); } catch (e) { /* first-visit landing just repeats */ }
+  // GridQ status
+  var url = (window.NEURA_GRIDQ_URL || '').trim(), src = 'workbench config';
+  try { var l = (localStorage.getItem('neura_gridq_url') || '').trim(); if (l) { url = l; src = 'this browser'; } } catch (e) {}
+  var st = document.getElementById('stGridq'), chip = document.getElementById('gqChip');
+  if (url) {
+    st.textContent = 'GridQ at ' + url + ' (' + src + ')';
+    chip.className = 'nm-chip ok'; chip.innerHTML = '<span class="dot"></span>' + (src === 'this browser' ? 'local' : 'hosted');
+  } else {
+    st.textContent = 'GridQ is not hosted yet: run it locally';
+  }
+  // GB Atlas snapshot date, from the same manifest the map reads
+  fetch('data/atlas/GB.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
+    if (m && m.snapshots && m.snapshots[0]) document.getElementById('stAtlas').textContent = String(m.snapshots[0].as_of).replace('T', ' ').replace(/:\d\dZ$/, ' UTC');
+  }).catch(function () {});
+})();
+</script>
+<script>
+window.goatcounter = { path: function (p) { return location.hostname + p; } };
+</script>
+<script data-goatcounter="https://neuramap.167.233.192.214.sslip.io/stats/count"
+        async src="https://neuramap.167.233.192.214.sslip.io/stats/count.js"></script>
+</body>
+</html>

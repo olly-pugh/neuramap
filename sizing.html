@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Battery sizing — NeuraMap internal workbench · Neura Energy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
+<link rel="icon" type="image/png" href="assets/neura-mark.png">
+<link rel="stylesheet" href="css/shell.css?v=1">
+</head>
+<body class="nm-page">
+<header id="nmBar" data-active="sizing" data-main="main"></header>
+<script src="js/config.js?v=1"></script>
+<script src="js/shell.js?v=1"></script>
+
+<main id="main" class="nm-wrap sz" tabindex="-1">
+ <p class="nm-eyebrow">Battery sizing</p>
+ <h1 class="nm-h1">Size a battery with GridQ</h1>
+ <p class="nm-lede">GridQ is Neura's behind-the-meter battery sizing and underwriting app. Give it one commercial site's data and it works out how big a battery makes sense there, what it is worth, and whether the numbers stack up. It runs as its own web app; this page hands a site over to it.</p>
+
+ <div class="sz-grid">
+  <section class="nm-card sz-main" aria-labelledby="hoH">
+   <h2 class="nm-h2" id="hoH">Hand a site to GridQ</h2>
+   <p class="nm-fine" id="hoFrom">Fill in what you know, or open a node on the map and use <b>Size a battery here</b> on its site card: the fields arrive filled in.</p>
+   <form class="sz-form" id="hoForm" autocomplete="off">
+    <label><span>Site / node name</span><input name="site_name" type="text"></label>
+    <label><span>Market</span><input name="nm_cc" type="text" maxlength="3" placeholder="GB"></label>
+    <label><span>Latitude</span><input name="latitude" type="text" inputmode="decimal"></label>
+    <label><span>Longitude</span><input name="longitude" type="text" inputmode="decimal"></label>
+    <label><span>Voltage (kV)</span><input name="nm_kv" type="text" inputmode="decimal"></label>
+    <label><span>DNO</span><input name="dno_region" type="text"></label>
+    <label><span>Published headroom (MW)</span><input name="nm_headroom_mw" type="text" inputmode="decimal"></label>
+    <label><span>Deliverable after upstream check (MW)</span><input name="nm_deliverable_mw" type="text" inputmode="decimal"></label>
+    <input type="hidden" name="nm_measured_min_headroom_mw">
+    <input type="hidden" name="nm_operator">
+   </form>
+   <div class="sz-handoff" id="handoff"></div>
+  </section>
+
+  <aside class="sz-side">
+   <section class="nm-card">
+    <h2 class="nm-h2">Status</h2>
+    <p id="szStatus" class="nm-muted">—</p>
+    <p class="nm-fine">GridQ lives on the <span class="num">neura/gridq</span> branch (<span class="num">gridq/src/gridq/app/</span>). It is not deployed anywhere yet. When it is, its base URL goes in <span class="num">js/config.js</span> and every site card links straight to it.</p>
+   </section>
+   <section class="nm-card">
+    <h2 class="nm-h2">What GridQ needs that the map doesn't have</h2>
+    <ul class="sz-list">
+     <li>The site's postcode and connection capacity (MIC)</li>
+     <li>Annual consumption, or better its half-hourly meter data</li>
+     <li>Its tariff, and any existing solar</li>
+    </ul>
+    <p class="nm-fine">A grid node is not a customer site: the map tells you where capacity is, GridQ needs a specific site's own data. GridQ's New Quote wizard does not read the handed-over fields yet, so copy them across. Every GridQ output is marked not bankable until its assumptions are signed off (see GridQ's README).</p>
+   </section>
+  </aside>
+ </div>
+</main>
+
+<script src="js/gridq.js?v=1"></script>
+<script>
+(function () {
+  'use strict';
+  var form = document.getElementById('hoForm'), out = document.getElementById('handoff');
+  var q = new URLSearchParams(location.search), any = false;
+  Array.prototype.forEach.call(form.elements, function (el) { if (el.name && q.get(el.name)) { el.value = q.get(el.name); any = true; } });
+  if (any) document.getElementById('hoFrom').innerHTML = 'Filled in from the map\'s site card. Check them, then open GridQ.';
+  function params() {
+    var p = {};
+    Array.prototype.forEach.call(form.elements, function (el) { if (el.name) p[el.name] = el.value.trim(); });
+    return p;
+  }
+  function draw() { NeuraGridq.render(out, params(), { idPrefix: 'sz' }); }
+  form.addEventListener('input', draw);
+  form.addEventListener('submit', function (e) { e.preventDefault(); });
+  draw();
+  function status() {
+    var g = NeuraGridq.get(), s = document.getElementById('szStatus');
+    s.textContent = g.url ? 'Linking to GridQ at ' + g.url + (g.source === 'browser' ? ' (set in this browser).' : ' (workbench config).')
+      : 'Not hosted. Run GridQ locally and point this browser at it.';
+  }
+  window.addEventListener('gridq:change', status);
+  status();
+})();
+</script>
+<script>
+window.goatcounter = { path: function (p) { return location.hostname + p; } };
+</script>
+<script data-goatcounter="https://neuramap.167.233.192.214.sslip.io/stats/count"
+        async src="https://neuramap.167.233.192.214.sslip.io/stats/count.js"></script>
+</body>
+</html>

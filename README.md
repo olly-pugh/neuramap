@@ -21,15 +21,27 @@ everything raw and uncompressed.
 ## Structure
 
 ```
-index.html        app shell (sidebar, map, legend)
-css/app.css       design system (dark, IBM Plex, Neura orange accent)
+overview.html     workbench home: tasks, "start here" briefing, status (first visit to index.html lands here once)
+index.html        the map (sidebar, map, legend, site card); stays at this URL for deploy/*_patches.py and old links
+story.html        the briefing (six sections)
+results.html      results table and pipeline
+sizing.html       battery sizing: hand a site to GridQ
+progress.html     build progress: frames the generated build-map.html (never hand-edit that file)
+css/shell.css     shared app bar, command palette, buttons, page scaffolding
+css/app.css       map design system (dark, Neura orange accent)
+js/config.js      deployment config: window.NEURA_GRIDQ_URL (GridQ base URL, empty = not hosted)
+js/shell.js       app bar + Ctrl/⌘+K command palette on every page
+js/gridq.js       GridQ hand-off link and the "run it locally" state
+js/workbench.js   map glue: site card, GB/funnel views, #view= / #q= deep links
 js/data.js        data bundle: FREE / MANIFEST / MATRIX
-js/app.js         all app logic
+js/app.js         all map logic
 assets/           Neura brand assets
 data/XX.json      lazy-loaded market bundles (GB FR PL IT DE SE NO PT)
 lines/XX.geojson  grid line geometries per market
 sites/XX.geojson  OSM industrial-land candidate sites per market
 ```
+
+Why the workbench is laid out this way: `docs/ux_workbench_decisions.md`.
 
 ## Data model
 
