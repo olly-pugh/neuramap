@@ -20,7 +20,7 @@ a{color:var(--accent)}
 b{font-weight:600}
 
 /* top bar */
-.st-top{position:sticky;top:0;z-index:1000;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 32px;background:rgba(11,15,20,.88);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.st-top{position:sticky;top:var(--bar-h,48px);z-index:1000;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 32px;background:rgba(11,15,20,.88);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .st-top nav{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
 .st-top nav a{color:var(--mut);text-decoration:none;font-size:14px}
 .st-top nav a:hover{color:var(--ink)}
@@ -125,7 +125,8 @@ b{font-weight:600}
 .leaflet-control-attribution a{color:var(--mut)!important}
 
 @media (max-width: 900px){
-  .st-top{padding:10px 16px}.st-top nav a:not(.st-cta-sm){display:none}
+  .st-top{padding:8px 16px}.st-top nav a:not(.st-cta-sm){display:none}
+  .st-top .st-cta-sm{font-size:13px;padding:5px 10px}
   .st-hero{padding:40px 16px 32px}.st-hero h1{font-size:30px}
   .st-tiles{grid-template-columns:repeat(2,1fr)}.st-tiles-3{grid-template-columns:repeat(3,1fr)}
   .st-sec{grid-template-columns:1fr;padding:40px 16px;gap:20px}
@@ -134,3 +135,17 @@ b{font-weight:600}
   .st-end{padding:48px 16px 64px}
   .st-tile b{font-size:22px}
 }
+
+/* workbench shell (css/shell.css): the briefing sits under the app bar */
+html{scroll-padding-top:110px}
+#main:focus{outline:none}
+.st-crumb{font-size:14px;color:var(--mut);white-space:nowrap}
+.st-crumb a{color:var(--mut);text-decoration:none}
+.st-crumb a:hover{color:var(--ink)}
+.st-crumb b{color:var(--ink);font-weight:600}
+.st-top nav a:focus-visible,.st-crumb a:focus-visible,.st-cta:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.st-viz{top:124px}
+.st-ctas{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 28px}
+.st-ctas .st-cta{margin:0}
+.st-cta-2{background:transparent;color:var(--ink);border:1px solid var(--line2)}
+.st-cta-2:hover{border-color:var(--accent)}

@@ -11,14 +11,19 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"
  integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous" referrerpolicy="no-referrer">
 <link rel="icon" type="image/png" href="assets/neura-mark.png">
-<link rel="stylesheet" href="css/story.css?v=1">
+<link rel="stylesheet" href="css/shell.css?v=1">
+<link rel="stylesheet" href="css/story.css?v=2">
 </head>
 <body>
+<header id="nmBar" data-active="overview" data-main="main"></header>
+<script src="js/config.js?v=1"></script>
+<script src="js/shell.js?v=1"></script>
 
 <header class="st-top">
- <img src="assets/neura-wordmark-white.png" alt="Neura Energy" height="22">
- <nav><a href="#s-peak">Peak</a><a href="#s-map">Countries</a><a href="#s-battery">Battery</a><a href="#s-pockets">Pockets</a><a href="#s-rules">Who says yes</a><a href="#s-node">One node</a><a class="st-cta-sm" href="index.html">Open the atlas →</a></nav>
+ <span class="st-crumb"><a href="overview.html">Overview</a><span aria-hidden="true"> / </span><b>Briefing</b></span>
+ <nav aria-label="Briefing sections"><a href="#s-peak">Peak</a><a href="#s-map">Countries</a><a href="#s-battery">Battery</a><a href="#s-pockets">Pockets</a><a href="#s-rules">Who says yes</a><a href="#s-node">One node</a><a class="st-cta-sm" href="index.html">Open the atlas →</a></nav>
 </header>
+<main id="main" tabindex="-1">
 
 <!-- ═══ HERO ═══ -->
 <section class="st-hero">
@@ -110,7 +115,7 @@
 <section class="st-end">
  <h2>Go deeper</h2>
  <p>The atlas has every node, line and queue behind these numbers, a site finder for industrial land next to capacity, and the full load-growth panel by market and year.</p>
- <a class="st-cta" href="index.html">Open the atlas →</a>
+ <div class="st-ctas"><a class="st-cta" href="index.html">Open the atlas →</a><a class="st-cta st-cta-2" href="overview.html">Back to the overview</a></div>
  <details class="st-method">
   <summary>Method and caveats</summary>
   <ul id="methodList">
@@ -122,6 +127,8 @@
   </ul>
  </details>
 </section>
+
+</main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"
  integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>

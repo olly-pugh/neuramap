@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Build progress — NeuraMap internal workbench · Neura Energy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
+<link rel="icon" type="image/png" href="assets/neura-mark.png">
+<link rel="stylesheet" href="css/shell.css?v=1">
+</head>
+<body class="nm-page nm-frame">
+<header id="nmBar" data-active="progress" data-main="buildMap"></header>
+<script src="js/config.js?v=1"></script>
+<script src="js/shell.js?v=1"></script>
+<div class="nm-toolbar">
+ <h1>Build progress</h1>
+ <span class="nm-toolbar-sub">Neura UK build map: work packages, owners, critical path and gates. Generated; republished as the roadmap moves.</span>
+ <span class="nm-toolbar-end"><a class="btn btn-sm" href="build-map.html" target="_blank" rel="noopener">Open standalone ↗</a></span>
+</div>
+<!-- build-map.html is generated elsewhere and published as-is; the workbench frames it rather than editing it -->
+<iframe id="buildMap" class="pg-frame" src="build-map.html" title="Neura UK build map"></iframe>
+<script>
+window.goatcounter = { path: function (p) { return location.hostname + p; } };
+</script>
+<script data-goatcounter="https://neuramap.167.233.192.214.sslip.io/stats/count"
+        async src="https://neuramap.167.233.192.214.sslip.io/stats/count.js"></script>
+</body>
+</html>
